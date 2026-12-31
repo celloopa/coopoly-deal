@@ -76,6 +76,7 @@ export const ta: Translations = {
     selectProperty: "ஒரு சொத்தைத் தேர்ந்தெடு",
     selectYourProperty: "பரிமாற உங்கள் சொத்தைத் தேர்ந்தெடு",
     selectCompleteSet: "ஒரு முழு தொகுப்பைத் தேர்ந்தெடு",
+    waitingOn: "காத்திருப்பது",
     waitingForResponses: "பதில்களுக்குக் காத்திருக்கிறது...",
     playing: "விளையாடுகிறது...",
     settings: "அமைப்புகள்",

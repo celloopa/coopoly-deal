@@ -76,6 +76,7 @@ export const te: Translations = {
     selectProperty: "ఒక ఆస్తిని ఎంచుకోండి",
     selectYourProperty: "మార్పిడి కోసం మీ ఆస్తిని ఎంచుకోండి",
     selectCompleteSet: "ఒక పూర్తి సెట్ ఎంచుకోండి",
+    waitingOn: "వేచి ఉంది",
     waitingForResponses: "సమాధానాల కోసం ఎదురుచూస్తోంది...",
     playing: "ఆడుతోంది...",
     settings: "సెట్టింగ్‌లు",

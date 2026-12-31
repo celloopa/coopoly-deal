@@ -73,6 +73,7 @@ export const es: Translations = {
     selectProperty: "Selecciona una propiedad",
     selectYourProperty: "Selecciona tu propiedad para intercambiar",
     selectCompleteSet: "Selecciona un set completo",
+    waitingOn: "ESPERANDO A",
     waitingForResponses: "Esperando respuestas...",
     playing: "Jugando...",
     settings: "Configuración",

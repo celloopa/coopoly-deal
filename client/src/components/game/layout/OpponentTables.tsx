@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   ChevronDown,
   ArrowRightCircle,
+  Hourglass,
   Columns2,
   Layers3,
   Maximize2,
@@ -199,6 +200,10 @@ export function OpponentView({
     return () => window.removeEventListener("keydown", close);
   }, [expanded]);
   if (!players.length) return children;
+  const pendingNames = players
+    .filter((player) => waitingIds?.includes(player.id))
+    .map((player) => player.name);
+  const waiting = pendingNames.length > 0;
   const panel = (
     <div
       className={
@@ -210,6 +215,8 @@ export function OpponentView({
       <div className="mb-1 flex shrink-0 items-center gap-2">
         <button
           type="button"
+          aria-label={t.ui.allOpponents}
+          title={t.ui.allOpponents}
           aria-pressed={overview}
           onClick={() => {
             setExpanded(false);
@@ -218,8 +225,23 @@ export function OpponentView({
           className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 aria-pressed:border-amber-200/40 aria-pressed:bg-amber-200/10 aria-pressed:text-amber-200"
         >
           <Columns2 size={14} />
-          {t.ui.allOpponents}
+          {!waiting && t.ui.allOpponents}
         </button>
+        {waiting && (
+          <div
+            role="status"
+            aria-atomic="true"
+            className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-3 rounded-lg bg-amber-300 px-2 py-1 text-center text-[#281900] shadow-md"
+          >
+            <strong className="inline-flex items-center gap-1.5 text-lg font-black leading-tight tracking-wide sm:text-xl">
+              <Hourglass aria-hidden size={18} />
+              {t.game.waitingOn}
+            </strong>
+            <span className="max-h-16 min-w-0 overflow-y-auto text-base font-bold leading-tight wrap-anywhere">
+              {pendingNames.join(" · ")}
+            </span>
+          </div>
+        )}
         {overview && (
           <button
             type="button"

@@ -77,6 +77,7 @@ export const de: Translations = {
     selectProperty: "Wähle ein Grundstück",
     selectYourProperty: "Wähle dein Grundstück zum Tauschen",
     selectCompleteSet: "Wähle einen vollständigen Satz",
+    waitingOn: "WARTEN AUF",
     waitingForResponses: "Warte auf Antworten...",
     playing: "Spielt...",
     settings: "Einstellungen",

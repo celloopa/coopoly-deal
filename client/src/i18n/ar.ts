@@ -76,6 +76,7 @@ export const ar: Translations = {
     selectProperty: "اختر عقاراً",
     selectYourProperty: "اختر عقارك للمبادلة",
     selectCompleteSet: "اختر مجموعة كاملة",
+    waitingOn: "بانتظار",
     waitingForResponses: "في انتظار الردود...",
     playing: "جارٍ اللعب...",
     settings: "الإعدادات",

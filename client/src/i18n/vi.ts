@@ -76,6 +76,7 @@ export const vi: Translations = {
     selectProperty: "Chọn một tài sản",
     selectYourProperty: "Chọn tài sản của bạn để đổi",
     selectCompleteSet: "Chọn một bộ hoàn chỉnh",
+    waitingOn: "ĐANG CHỜ",
     waitingForResponses: "Đang chờ phản hồi...",
     playing: "Đang chơi...",
     settings: "Cài đặt",

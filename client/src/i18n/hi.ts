@@ -78,6 +78,7 @@ export const hi: Translations = {
     selectProperty: "एक प्रॉपर्टी चुनें",
     selectYourProperty: "बदलने के लिए अपनी प्रॉपर्टी चुनें",
     selectCompleteSet: "एक पूरा सेट चुनें",
+    waitingOn: "इंतज़ार है",
     waitingForResponses: "जवाब का इंतज़ार...",
     playing: "खेल रहे हैं...",
     settings: "सेटिंग्स",

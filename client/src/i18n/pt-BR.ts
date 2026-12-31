@@ -76,6 +76,7 @@ export const ptBR: Translations = {
     selectProperty: "Escolha uma propriedade",
     selectYourProperty: "Escolha sua propriedade para trocar",
     selectCompleteSet: "Escolha um conjunto completo",
+    waitingOn: "AGUARDANDO",
     waitingForResponses: "Esperando respostas...",
     playing: "Jogando...",
     settings: "Ajustes",

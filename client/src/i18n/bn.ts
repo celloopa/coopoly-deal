@@ -76,6 +76,7 @@ export const bn: Translations = {
     selectProperty: "একটি সম্পত্তি বাছুন",
     selectYourProperty: "বদল করার জন্য আপনার সম্পত্তি বাছুন",
     selectCompleteSet: "একটি সম্পূর্ণ সেট বাছুন",
+    waitingOn: "অপেক্ষায়",
     waitingForResponses: "উত্তরের অপেক্ষায়...",
     playing: "খেলা হচ্ছে...",
     settings: "সেটিংস",

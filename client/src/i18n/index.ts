@@ -105,6 +105,7 @@ export interface Translations {
     selectProperty: string;
     selectYourProperty: string;
     selectCompleteSet: string;
+    waitingOn: string;
     waitingForResponses: string;
     playing: string;
     resign: string;

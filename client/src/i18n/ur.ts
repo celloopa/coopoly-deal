@@ -77,6 +77,7 @@ export const ur: Translations = {
     selectProperty: "ایک جائیداد منتخب کریں",
     selectYourProperty: "بدلنے کے لیے اپنی جائیداد منتخب کریں",
     selectCompleteSet: "ایک مکمل سیٹ منتخب کریں",
+    waitingOn: "انتظار ہے",
     waitingForResponses: "جوابات کا انتظار...",
     playing: "کھیل رہے ہیں...",
     settings: "ترتیبات",

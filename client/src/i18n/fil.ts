@@ -76,6 +76,7 @@ export const fil: Translations = {
     selectProperty: "Pumili ng ari-arian",
     selectYourProperty: "Piliin ang ari-arian mong ipapalit",
     selectCompleteSet: "Pumili ng kumpletong set",
+    waitingOn: "HINIHINTAY",
     waitingForResponses: "Naghihintay ng sagot...",
     playing: "Naglalaro...",
     settings: "Mga Setting",

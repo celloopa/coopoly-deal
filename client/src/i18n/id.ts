@@ -76,6 +76,7 @@ export const id: Translations = {
     selectProperty: "Pilih properti",
     selectYourProperty: "Pilih propertimu untuk ditukar",
     selectCompleteSet: "Pilih set lengkap",
+    waitingOn: "MENUNGGU",
     waitingForResponses: "Menunggu respons...",
     playing: "Bermain...",
     settings: "Pengaturan",
