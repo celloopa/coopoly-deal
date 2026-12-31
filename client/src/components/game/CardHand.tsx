@@ -78,9 +78,14 @@ export function CardHand({
   const fanCardWidth = fanMode === "hover" && cards.length < 6 ? 116 : 96;
   const fanCardHeight = Math.round(fanCardWidth * 1.5);
 
+  // Releasing a drag back on its starting slot can also generate a click.
+  const dragged = useRef(false);
   const { startDrag } = usePointerCardDrag({
     onDrop: handleCardDrop,
-    onDragStart,
+    onDragStart: (card) => {
+      dragged.current = true;
+      onDragStart?.(card);
+    },
     onDragEnd,
   });
 
@@ -164,7 +169,9 @@ export function CardHand({
       id: card.id,
       legal: !disabled,
       draggable,
-      onClick: () => onCardClick(card),
+      onClick: () => {
+        if (!dragged.current) onCardClick(card);
+      },
       onPointerDown: draggable
         ? (e: React.PointerEvent) => startDrag(e, card)
         : undefined,
@@ -190,7 +197,10 @@ export function CardHand({
     };
 
     return (
-      <div className="w-full">
+      <div
+        className="w-full"
+        onPointerDownCapture={() => { dragged.current = false; }}
+      >
         {fanMode === "hover" ? (
           <HoverFanHand
             items={items}

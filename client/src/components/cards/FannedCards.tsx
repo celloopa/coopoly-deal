@@ -355,9 +355,14 @@ export function HoverFanHand({
             <div
               key={item.id}
               data-hand-slot={i}
+              // Keep the hit area in place while the face lifts under the cursor.
+              onClick={item.onClick}
+              onPointerDown={item.draggable ? item.onPointerDown : undefined}
               data-selected={selectedId === item.id || undefined}
               style={{
                 position: "absolute",
+                touchAction: item.draggable ? "none" : undefined,
+                cursor: item.onClick || item.draggable ? "pointer" : "default",
                 bottom: 6 * tableScale,
                 left: centerX,
                 transform: `translateX(calc(-50% + ${x}px))`,
@@ -366,14 +371,7 @@ export function HoverFanHand({
                 transition: "none",
               }}
             >
-              <div
-                onClick={item.onClick}
-                onPointerDown={item.draggable ? item.onPointerDown : undefined}
-                style={{
-                  touchAction: item.draggable ? "none" : undefined,
-                  cursor: item.onClick || item.draggable ? "pointer" : "default",
-                }}
-              >
+              <div>
                 <div style={{ zoom: faceScale }}>{item.node}</div>
               </div>
             </div>
@@ -761,13 +759,12 @@ export function DragPeekHand({
               onTouchEnd={(e) => onCardTouchEnd(e)}
               onTouchCancel={(e) => onCardTouchEnd(e, true)}
               onContextMenu={(e) => e.preventDefault()}
-              onPointerDown={item.draggable ? (e: React.PointerEvent) => {
-                // Only use the pointer drag hook for mouse — touch has
-                // its own DragPeekHand lift gesture via onTouchStart.
-                if (e.pointerType === "mouse" && item.onPointerDown) {
-                  item.onPointerDown(e);
-                }
-              } : undefined}
+              onPointerDown={(event) => {
+                if (event.pointerType !== "mouse") return;
+                // A cancelled touch may never have emitted its synthetic click.
+                suppressClick.current = false;
+                if (item.draggable) item.onPointerDown?.(event);
+              }}
               draggable={false}
               onClick={(event) => {
                 if (event.detail && suppressClick.current) {

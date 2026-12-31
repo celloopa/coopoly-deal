@@ -82,12 +82,19 @@ export function PlayerTurnBar({
 
   if (!me) return null;
 
+  // HoverFanHand fills its rail with absolutely positioned cards. Give the
+  // flex item a preferred width so the grid can measure the uncompressed fan.
+  const cardWidth = Math.round((short ? 68 : 80) * railScale);
+  const intervals = Math.max(0, (me.hand?.length ?? 0) - 1);
+  const fanWidth = Math.ceil(cardWidth * (1 + Math.min(0.6 * intervals, 3.24)) + 14 * railScale);
+
   const hand = (
     <div
       ref={cardHandRef}
+      style={hideRedundantChrome && !isHandFloating ? { width: fanWidth + 8 } : undefined}
       className={
         hideRedundantChrome
-          ? "relative min-w-0 flex-1 overflow-visible"
+          ? "relative min-w-0 overflow-visible"
           : "border-t border-white/10 overflow-y-auto max-h-[40vh]"
       }
     >
@@ -174,9 +181,10 @@ export function PlayerTurnBar({
         style={hideRedundantChrome ? {
           height: short ? 114 : Math.round(136 * railScale),
           width: Math.round(122 * railScale),
+          marginLeft: isHandFloating ? 0 : 6,
           padding: short ? "4px 8px" : railScale > 1 ? `${6 * railScale}px ${8 * railScale}px` : undefined,
         } : undefined}
-        className={hideRedundantChrome ? "ml-1.5 flex shrink-0 flex-col items-center justify-between gap-1 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-2 py-1.5" : `flex items-center justify-between px-3 shrink-0 ${short ? "py-0.5" : "py-1.5 mt-1"}`}>
+        className={hideRedundantChrome ? "flex shrink-0 flex-col items-center justify-between gap-1 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-2 py-1.5" : `flex items-center justify-between px-3 shrink-0 ${short ? "py-0.5" : "py-1.5 mt-1"}`}>
         {hideRedundantChrome && (
           <div style={textScale > 1 ? { zoom: textScale } : undefined} className="flex w-full flex-col items-center justify-center gap-0.5">
             <strong className="max-w-full truncate text-sm leading-4 font-bold tracking-tight text-[var(--ink-primary)] [font-family:var(--font-display)]">

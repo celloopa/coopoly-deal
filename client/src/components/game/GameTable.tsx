@@ -119,8 +119,8 @@ export function GameTable({
 }: GameTableProps) {
   const { t } = useI18n();
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
-  // With tap-to-confirm on: the hand card tapped once, waiting for the
-  // second tap that plays it.
+  // Compact forwards only the card, so remember the input before its click.
+  const compactMouseDown = useRef(false);
   const [armedCardId, setArmedCardId] = useState<string | null>(null);
   const { modal, open: openModal, close: closeModal } = useModalParam();
   const showSettings = modal === "settings";
@@ -370,11 +370,9 @@ export function GameTable({
     setSelectedCard(card);
   };
 
-  // A tap on a card in the hand. With tap-to-confirm on, the first tap only
-  // picks the card out, so nothing is played by a stray touch; tapping it
-  // again plays it. Drops go straight to handleCardClick and are unaffected.
   const handleHandCardTap = (card: Card) => {
-    if ((tapToConfirm || layoutMode === "compact") && armedCardId !== card.id) {
+    const compactTap = layoutMode === "compact" && !compactMouseDown.current;
+    if ((tapToConfirm || compactTap) && armedCardId !== card.id) {
       if (isMyTurn && turnPhase !== TurnPhase.ActionPending) {
         setArmedCardId(card.id);
       }
@@ -638,7 +636,12 @@ export function GameTable({
         />
       ) : (
         <>
-          <div className={activeAlerts ? "relative mt-10 min-h-0 flex-1" : "contents"}>
+          <div
+            className={activeAlerts ? "relative mt-10 min-h-0 flex-1" : "contents"}
+            onPointerDownCapture={(event) => {
+              compactMouseDown.current = event.pointerType === "mouse";
+            }}
+          >
           <GameTableCompact
             onCancelSelection={() => setArmedCardId(null)}
             waitingIds={waitingIds}

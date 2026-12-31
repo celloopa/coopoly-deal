@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, GripHorizontal } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal, flushSync } from "react-dom";
+import { ArrowDownToLine, PictureInPicture2, ChevronDown, ChevronUp, GripHorizontal } from "lucide-react";
 import { useTableScale } from "../../hooks/useLayout";
 
 type Point = { x: number; y: number };
@@ -27,7 +27,7 @@ function emitDrag(detail: HandDragDetail) {
 
 function savedScale(): number {
   try {
-    const val = Number(localStorage.getItem(scaleKey));
+    const val = Number(localStorage.getItem(scaleKey) ?? 1);
     if (Number.isFinite(val)) {
       return Math.max(MIN_USER_SCALE, Math.min(MAX_USER_SCALE, val));
     }
@@ -53,6 +53,107 @@ function place(pod: HTMLDivElement, point: Point, save = false) {
       localStorage.setItem(positionKey, JSON.stringify({ x, y }));
     } catch { /* Dragging still works without storage. */ }
   }
+}
+
+// The tray anchor retains pointer capture as the pod mounts in its portal.
+function moveHandFromAnchor(clientX: number, clientY: number, save = false) {
+  const pod = document.querySelector<HTMLDivElement>("[data-floating-hand-pod]");
+  if (pod) place(pod, { x: clientX - pod.offsetWidth / 2, y: clientY - 18 }, save);
+}
+
+interface HandDockAnchorProps {
+  floatingHand: boolean;
+  trayHovered: boolean;
+  onToggleFloatingHand: () => void;
+}
+
+export function HandDockAnchor({ floatingHand, trayHovered, onToggleFloatingHand }: HandDockAnchorProps) {
+  const [podDrag, setPodDrag] = useState<HandDragDetail>({ dragging: false, overDock: false });
+  const anchorDrag = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    startedFloating: boolean;
+    draggedOut: boolean;
+  } | null>(null);
+  useEffect(() => {
+    const onDrag = (event: Event) => {
+      setPodDrag((event as CustomEvent<HandDragDetail>).detail);
+    };
+    window.addEventListener(HAND_DRAG_EVENT, onDrag);
+    return () => window.removeEventListener(HAND_DRAG_EVENT, onDrag);
+  }, []);
+
+  // Keep capture across mode changes and stay above the portaled z-40 pod.
+  return createPortal(
+    <button
+      type="button"
+      title={floatingHand ? "Click or drag hand here to dock" : "Drag out or click to float hand"}
+      aria-label={floatingHand ? "Dock hand" : "Pop out hand"}
+      aria-pressed={floatingHand}
+      onClick={(event) => {
+        if (event.detail === 0) onToggleFloatingHand();
+      }}
+      onPointerDown={(event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        anchorDrag.current = {
+          id: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          startedFloating: Boolean(floatingHand),
+          draggedOut: false,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const state = anchorDrag.current;
+        if (state?.id !== event.pointerId) return;
+        const dist = Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
+        if (!state.startedFloating && !state.draggedOut && dist > 8) {
+          state.draggedOut = true;
+          flushSync(onToggleFloatingHand);
+        }
+        if (state.draggedOut) {
+          moveHandFromAnchor(event.clientX, event.clientY);
+          setPodDrag({ dragging: true, overDock: isOverDockZone(event.clientY) });
+        }
+      }}
+      onPointerUp={(event) => {
+        if (anchorDrag.current?.id === event.pointerId) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      }}
+      onLostPointerCapture={(event) => {
+        const state = anchorDrag.current;
+        if (state?.id !== event.pointerId) return;
+        anchorDrag.current = null;
+        if (!state.draggedOut) {
+          onToggleFloatingHand();
+          return;
+        }
+        setPodDrag({ dragging: false, overDock: false });
+        if (isOverDockZone(event.clientY)) {
+          onToggleFloatingHand();
+        } else {
+          moveHandFromAnchor(event.clientX, event.clientY, true);
+        }
+      }}
+      className={`fixed bottom-1.5 left-1/2 z-[41] -translate-x-1/2 grid size-8 cursor-grab touch-none place-items-center rounded-full border shadow-md transition-all duration-150 active:cursor-grabbing ${
+        podDrag.overDock
+          ? "scale-115 opacity-100 border-amber-100 bg-amber-300 text-amber-950 ring-4 ring-amber-300/40 shadow-[0_0_22px_#fbbf24]"
+          : podDrag.dragging
+            ? "opacity-100 border-amber-300/50 bg-[#14171c]/95 text-amber-200"
+            : `${trayHovered ? "opacity-100" : "opacity-30"} hover:opacity-100 focus-visible:opacity-100 border-white/30 bg-[#14171c]/95 ${floatingHand ? "text-amber-200" : "text-white"}`
+      }`}
+    >
+      {floatingHand || podDrag.dragging ? (
+        <ArrowDownToLine size={15} aria-hidden />
+      ) : (
+        <PictureInPicture2 size={15} aria-hidden />
+      )}
+    </button>,
+    document.body,
+  );
 }
 
 interface FloatingHandPodProps {
