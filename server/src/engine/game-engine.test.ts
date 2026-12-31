@@ -20,7 +20,8 @@ import {
 // ---------------------------------------------------------------------------
 
 function createTestGame(playerCount = 2) {
-  const engine = new GameEngine();
+  // Keep seat order deterministic for turn-specific fixtures.
+  const engine = new GameEngine(seat => 6 - seat);
   const state = engine.createGame("TEST");
   const players: Player[] = [];
   for (let i = 0; i < playerCount; i++) {
@@ -1960,29 +1961,39 @@ describe("GameEngine", () => {
       expect(state.phase).toBe(GamePhase.Playing);
     });
 
-    it("previous winner goes first in rematch", () => {
+    it("rolls again on rematch, excluding disconnected players", () => {
       const { state, engine, players } = startTestGame(3);
-      const winner = players[2]!; // Third player wins
-
-      // Simulate a win
-      state.winner = winner.id;
-      state.phase = GamePhase.Finished;
-
-      // Rematch
+      state.winner = players[2]!.id;
+      players[0]!.connected = false;
       engine.rematchGame(state);
-
-      // Winner should go first
-      expect(state.currentPlayerIndex).toBe(2);
-      expect(state.turn!.playerId).toBe(winner.id);
+      expect(state.turn!.playerId).toBe(players[1]!.id);
+      expect(state.openingRolls).toEqual([[
+        { player: players[1]!.name, value: 5 },
+        { player: players[2]!.name, value: 4 },
+      ]]);
     });
 
-    it("starts with first player if no previous winner", () => {
-      const { state, engine } = startTestGame(2);
-      state.winner = null;
+    it("rerolls only tied leaders and deals the opening draw to the winner", () => {
+      const dice = [5, 1, 5, 2, 6];
+      const engine = new GameEngine(() => dice.shift()!);
+      const state = engine.createGame("123456");
+      for (const name of ["A", "B", "C"]) engine.addPlayer(state, name);
+      engine.startGame(state);
+      expect(state.openingRolls?.map(round => round.map(r => r.player)))
+        .toEqual([["A", "B", "C"], ["A", "C"]]);
+      expect(state.currentPlayerIndex).toBe(2);
+      expect(state.players.map(p => p.hand.length)).toEqual([5, 5, 7]);
+      expect(state.turnHistory?.[0]?.player).toBe("C");
+    });
 
-      engine.rematchGame(state);
-
-      expect(state.currentPlayerIndex).toBe(0);
+    it("keeps every turn until the game resets", () => {
+      const { state, engine } = startTestGame(3);
+      state.settings.maxHandSize = 999;
+      for (let i = 0; i < 12; i++) engine.endTurn(state, state.turn!.playerId);
+      expect(toClientState(state, "").turnHistory).toHaveLength(13);
+      engine.returnToLobby(state);
+      expect(state.turnHistory).toEqual([]);
+      expect(state.openingRolls).toEqual([]);
     });
   });
 

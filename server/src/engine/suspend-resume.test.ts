@@ -9,7 +9,8 @@ import { GamePhase, type GameState } from "../models/types.ts";
 // ---------------------------------------------------------------------------
 
 function started(count: number, turnTimer = 30) {
-  const engine = new GameEngine();
+  // Keep seat order deterministic for turn-specific fixtures.
+  const engine = new GameEngine(seat => 6 - seat);
   const state = engine.createGame("000000");
   const players = Array.from({ length: count }, (_, i) =>
     engine.addPlayer(state, `P${i + 1}`),

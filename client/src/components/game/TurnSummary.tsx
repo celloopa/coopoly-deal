@@ -1,3 +1,4 @@
+import { RollHistory } from "./OpeningRoll";
 import { useEffect, useRef } from "react";
 import { History, X } from "lucide-react";
 import { useGameStore } from "../../hooks/useGameStore";
@@ -11,20 +12,24 @@ import {
 } from "../../types/game";
 
 interface Props {
+  rolls?: ClientGameState["openingRolls"];
   history: ClientGameState["turnHistory"];
   open: boolean;
   onToggle: () => void;
   inline?: boolean;
 }
 
-export function TurnSummary({ history, open, onToggle, inline }: Props) {
+export function TurnSummary({ rolls, history, open, onToggle, inline }: Props) {
   const { t } = useI18n();
   const theme = !!useGameStore((s) => s.useSocialistTheme);
   const feed = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
   const current = history?.at(-1);
   useEffect(() => {
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
-  }, [open, current?.player, current?.events.length]);
+    if (!open) following.current = true;
+    if (following.current && feed.current)
+      feed.current.scrollTop = feed.current.scrollHeight;
+  }, [open, history?.length, current?.events.length]);
 
   const color = (c: PropertyColor) => getPropertyColorLabel(t, c, theme);
   function describe(e: TurnEvent) {
@@ -102,6 +107,11 @@ export function TurnSummary({ history, open, onToggle, inline }: Props) {
           )}
           <div
             ref={feed}
+            tabIndex={0}
+            onScroll={({ currentTarget: el }) => {
+              following.current =
+                el.scrollHeight - el.clientHeight - el.scrollTop < 16;
+            }}
             role="log"
             aria-label="Turn events"
             className="overflow-y-auto overscroll-contain px-3 pb-2 text-sm leading-5 font-normal normal-case tracking-normal"
@@ -110,11 +120,12 @@ export function TurnSummary({ history, open, onToggle, inline }: Props) {
               overflowWrap: "anywhere",
             }}
           >
+            {!!rolls?.length && <RollHistory rounds={rolls} />}
             {history?.map(({ player, events }, i) => (
               <div key={i}>
                 <h3 className="text-amber-200 text-xs font-bold py-2">
-                  {i === history.length - 1 ? "Current" : "Previous"} turn ·{" "}
-                  {player}
+                  Turn {i + 1} · {player}
+                  {i === history.length - 1 && " · Current"}
                 </h3>
                 {events.map((e, j) => (
                   <div
@@ -125,7 +136,9 @@ export function TurnSummary({ history, open, onToggle, inline }: Props) {
                   </div>
                 ))}
                 {!events.length && (
-                  <p className="text-slate-400">No moves yet</p>
+                  <p className="text-slate-400">
+                    {i === history.length - 1 ? "No moves yet" : "No moves"}
+                  </p>
                 )}
               </div>
             ))}

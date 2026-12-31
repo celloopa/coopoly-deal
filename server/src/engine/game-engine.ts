@@ -23,6 +23,30 @@ const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 
 export class GameEngine {
+  constructor(
+    private readonly rollDie: (seat: number) => number = () =>
+      Math.floor(Math.random() * 6) + 1,
+  ) {}
+
+  private rollForStart(state: GameState): void {
+    state.openingRolls = [];
+    let seats = state.players.flatMap((p, i) => p.connected ? [i] : []);
+    state.currentPlayerIndex = 0;
+    while (seats.length) {
+      const rolls = seats.map(seat => ({
+        player: state.players[seat]!.name,
+        value: this.rollDie(seat),
+      }));
+      state.openingRolls.push(rolls);
+      const high = Math.max(...rolls.map(r => r.value));
+      seats = seats.filter((_, i) => rolls[i]!.value === high);
+      if (seats.length === 1) {
+        state.currentPlayerIndex = seats[0]!;
+        return;
+      }
+    }
+  }
+
   createGame(roomCode: string): GameState {
     return {
       id: roomCode,
@@ -304,28 +328,16 @@ export class GameEngine {
       player.hand = state.deck.splice(0, 5);
     }
 
+    this.rollForStart(state);
     this.startTurn(state);
     state.startedAt = Date.now();
     state.lastActivityAt = Date.now();
   }
 
   rematchGame(state: GameState): void {
-    // Remember the winner to make them go first
-    const previousWinner = state.winner;
-
     state.turnHistory = [];
     state.deck = shuffleDeck(createDeck());
     state.discardPile = [];
-
-    // Set the starting player to the previous winner
-    if (previousWinner) {
-      const winnerIndex = state.players.findIndex(
-        (p) => p.id === previousWinner,
-      );
-      state.currentPlayerIndex = winnerIndex >= 0 ? winnerIndex : 0;
-    } else {
-      state.currentPlayerIndex = 0;
-    }
 
     state.phase = GamePhase.Playing;
     state.turn = null;
@@ -345,6 +357,7 @@ export class GameEngine {
       player.hand = state.deck.splice(0, 5);
     }
 
+    this.rollForStart(state);
     this.startTurn(state);
     state.startedAt = Date.now();
     state.lastActivityAt = Date.now();
@@ -353,6 +366,7 @@ export class GameEngine {
   returnToLobby(state: GameState): void {
     state.phase = GamePhase.Waiting;
     state.turnHistory = [];
+    state.openingRolls = [];
     state.deck = [];
     state.discardPile = [];
     state.turn = null;
@@ -396,11 +410,7 @@ export class GameEngine {
     const drawCount = player.hand.length === 0 ? 5 : state.settings.drawCardsPerTurn;
     this.drawCards(state, player, drawCount);
 
-    // Keep the last response readable even when it ends the turn.
-    state.turnHistory = [
-      ...(state.turnHistory ?? []).slice(-1),
-      { player: player.name, events: [] },
-    ];
+    (state.turnHistory ??= []).push({ player: player.name, events: [] });
     state.turn = {
       playerId: player.id,
       cardsPlayed: 0,
@@ -1769,7 +1779,6 @@ export class GameEngine {
     }
     const events = state.turnHistory.at(-1)!.events;
     events.push(event);
-    if (events.length > 100) events.shift();
   }
 
   private setPendingAction(

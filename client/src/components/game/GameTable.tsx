@@ -1,3 +1,4 @@
+import { OpeningRoll } from "./OpeningRoll";
 import { TurnSummary } from "./TurnSummary";
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { Card, ClientGameState, PropertyColor } from "../../types/game";
@@ -538,8 +539,9 @@ export function GameTable({
       className={`h-dynamic-screen no-text-select ${themeData.feltClass} felt-surface flex flex-col overflow-hidden relative`}
       style={{ overscrollBehavior: "none" }}
     >
+      <OpeningRoll key={gameState.startedAt} game={gameState} />
       <TopBar
-        summary={<TurnSummary history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
+        summary={<TurnSummary rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
         roomCode={gameState.id}
         compact={layoutMode === "compact"}
         useSocialistTheme={!!useSocialistTheme}
@@ -644,7 +646,7 @@ export function GameTable({
       {/* Pending action prompt */}
       {pendingAction && me && (
         <ActionPrompt
-          summary={<TurnSummary inline history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
+          summary={<TurnSummary inline rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
           action={pendingAction}
           playerId={playerId}
           players={gameState.players}
