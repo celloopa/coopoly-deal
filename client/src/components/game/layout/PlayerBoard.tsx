@@ -43,7 +43,6 @@ export function PlayerBoard({
   player,
   isYou,
   isCurrentTurn,
-  settings: _settings,
   draggingCard,
   onWildcardClick,
   onRearrangeProperty,
@@ -78,7 +77,7 @@ export function PlayerBoard({
       <PropertySetsRow
         sets={player.properties}
         bank={bankCards}
-        align="center"
+        align="flex-start"
         compact={compact}
         wrap={wrap}
         isYou={isYou}
@@ -100,6 +99,7 @@ export function PlayerBoard({
  * Compute a player's "complete sets" count, respecting the allowDuplicateSets
  * setting. Used by board headers.
  */
+// eslint-disable-next-line react-refresh/only-export-components -- Preserve the board helper imported by both layouts and table state.
 export function completeSetsCount(
   player: ClientPlayer,
   allowDuplicateSets: boolean,

@@ -1,4 +1,4 @@
-import { useTableScale } from "../../hooks/useLayout";
+import { useTableScale, useViewportPosture } from "../../hooks/useLayout";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { motion } from "framer-motion";
 import type { Card } from "../../types/game";
@@ -244,7 +244,8 @@ export function HoverFanHand({
   resetSignal = null,
 }: HoverFanHandProps) {
   const tableScale = useTableScale();
-  const lift = Math.round(26 * tableScale);
+  const { short } = useViewportPosture();
+  const lift = short ? 20 : Math.round(26 * tableScale);
   const n = items.length;
   const mid = (n - 1) / 2;
   const railRef = useRef<HTMLDivElement>(null);
@@ -267,7 +268,7 @@ export function HoverFanHand({
   const [railW, setRailW] = useState(700);
 
   // CardHand supplies pre-rendered faces. Size only the in-tray copies.
-  const cardWidth = Math.round(Math.min(80, sourceWidth) * tableScale);
+  const cardWidth = Math.round(Math.min(short ? 68 : 80, sourceWidth) * tableScale);
   const faceScale = cardWidth / sourceWidth;
   const fanHeight = Math.round(sourceHeight * faceScale) + Math.round(14 * tableScale);
 
@@ -349,7 +350,7 @@ export function HoverFanHand({
         {items.map((item, i) => {
           const x = (i - mid) * baseSpread;
           const angle = ((i - mid) / Math.max(1, mid)) * maxAngle;
-          const drop = 8 * tableScale * (angle / 5) ** 2;
+          const drop = (short ? 5 : 8) * tableScale * (angle / 5) ** 2;
           return (
             <div
               key={item.id}
@@ -499,7 +500,9 @@ export function DragPeekHand({
           Math.min(56, (effective - cardWidth - pushHeadroom * 2) / (n - 1)),
         );
 
-  const railHeight = 102;
+  const { short } = useViewportPosture();
+  const railHeight = short ? 94 : 102;
+  const paddingBottom = short ? 8 : 10;
   const cardLift = 18;
   const tiltStep = 1.6;
   const minPush = Math.max(0, cardWidth * 0.3 - overlap + 8);
@@ -696,11 +699,11 @@ export function DragPeekHand({
       style={{
         position: "relative",
         width: "100%",
-        height: railHeight + 10,
+        height: railHeight + paddingBottom,
         display: "flex",
         alignItems: "flex-end",
         justifyContent: "center",
-        paddingBottom: 10,
+        paddingBottom,
         // While in lift mode the card may travel above the rail's box;
         // keep overflow visible. The drag layer below is fixed-position
         // anyway, so it isn't clipped here.

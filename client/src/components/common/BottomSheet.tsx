@@ -2,9 +2,9 @@
 //
 // Despite the name (kept for backwards-compat with all the in-game dialogs
 // that already import it), this renders the design's DialogShell:
-//   - compact (<1024px): bottom sheet that slides up from below — the
+//   - compact (<880px): bottom sheet that slides up from below — the
 //     mobile thumb-zone pattern.
-//   - table   (>=1024px): centered modal — keeps decision focus without
+//   - table   (>=880px): centered modal — keeps decision focus without
 //     scaling up a sheet that would dominate a desktop screen.
 //
 // Both variants share the same dark-glass + accent-dot + drag-handle chrome.
@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { ReactNode } from "react";
 import { useSoundManager } from "../../hooks/useSoundManager";
-import { useLayout } from "../../hooks/useLayout";
+import { useLayout, useViewportPosture } from "../../hooks/useLayout";
 import { ModalCloseButton } from "./ModalCloseButton";
 
 // Only the foremost sheet handles Escape, including when it cannot close.
@@ -56,6 +56,7 @@ export function BottomSheet({
   const wide = reference && showReference;
   const { play } = useSoundManager();
   const layout = useLayout();
+  const { wideCompact } = useViewportPosture();
   const isModal = layout === "table";
 
   useEffect(() => {
@@ -169,7 +170,7 @@ export function BottomSheet({
           />
 
           {isModal ? (
-            // ───── Centered modal (desktop / tablet ≥1024px) ─────
+            // ───── Centered modal (desktop / tablet ≥880px) ─────
             <motion.div
               role="dialog"
               aria-label={title}
@@ -228,14 +229,14 @@ export function BottomSheet({
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className={`fixed bottom-0 left-0 right-0 mx-auto z-[110] w-full ${maxWidth} ${height}`}
+              className={`fixed bottom-0 left-0 right-0 mx-auto z-[110] w-full ${wideCompact ? "max-w-xl" : maxWidth} ${height}`}
               style={{
                 ...baseShellStyle,
-                maxHeight: "90dvh",
+                maxHeight: "88dvh",
                 borderTopLeftRadius: 18,
                 borderTopRightRadius: 18,
-                borderBottomLeftRadius: 0,
-                borderBottomRightRadius: 0,
+                borderBottomLeftRadius: wideCompact ? 18 : 0,
+                borderBottomRightRadius: wideCompact ? 18 : 0,
               }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -259,6 +260,7 @@ export function BottomSheet({
                 <div
                   style={{
                     padding: "12px 18px",
+                    paddingBottom: "max(12px, env(safe-area-inset-bottom))",
                     borderTop: "1px solid var(--surface-hairline)",
                     flexShrink: 0,
                   }}

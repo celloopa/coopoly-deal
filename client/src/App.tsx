@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Routes,
   Route,
@@ -7,6 +7,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { useWebSocket } from "./hooks/useWebSocket";
+import { getTheme } from "./theme/colors";
 import { useGameStore } from "./hooks/useGameStore";
 import { useSoundManager } from "./hooks/useSoundManager";
 import { useHaptics } from "./hooks/useHaptics";
@@ -34,6 +35,14 @@ function roomFromPath(path: string) {
 }
 
 export default function App() {
+  const feltEdge = useGameStore((state) => getTheme(state.theme).felt2);
+
+  useLayoutEffect(() => {
+    document.documentElement.style.backgroundColor = feltEdge;
+    document.body.style.backgroundColor = feltEdge;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", feltEdge);
+  }, [feltEdge]);
+
   return (
     <Routes>
       <Route path="/test/cards" element={<CardTestScreen />} />
@@ -123,6 +132,7 @@ function AppMain() {
   const { isPlaying, toggleMusic, nextTrack, startMusic } =
     useBackgroundMusic();
 
+  const gameId = gameState?.id;
   const handleMessage = useCallback(
     (msg: ServerMessage) => {
       // Read fresh — the flag flips inside this same handler.
@@ -174,8 +184,8 @@ function AppMain() {
         }
 
         case "GAME_STARTED":
-          if (gameState?.id && !isSpectatingNow()) {
-            navigate(`/game/${gameState.id}`, { replace: true });
+          if (gameId && !isSpectatingNow()) {
+            navigate(`/game/${gameId}`, { replace: true });
           }
           break;
 
@@ -248,8 +258,8 @@ function AppMain() {
             navigate("/", { replace: true });
             break;
           }
-          if (gameState?.id) {
-            navigate(`/room/${gameState.id}`, { replace: true });
+          if (gameId) {
+            navigate(`/room/${gameId}`, { replace: true });
           }
           break;
 
@@ -287,7 +297,7 @@ function AppMain() {
     [
       playerId,
       playerName,
-      gameState?.id,
+      gameId,
       location.pathname,
       navigate,
       setPlayer,

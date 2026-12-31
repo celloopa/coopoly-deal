@@ -1,4 +1,4 @@
-import { useTableScale } from "../../hooks/useLayout";
+import { useTableScale, useViewportPosture } from "../../hooks/useLayout";
 import { TurnClock } from "./TurnClock";
 import { MovesLeft } from "./MovesLeft";
 import type { ClientGameState, Card, PropertyColor } from "../../types/game";
@@ -59,6 +59,7 @@ export function PlayerTurnBar({
 }: PlayerTurnBarProps) {
   const { t } = useI18n();
   const tableScale = useTableScale();
+  const { short } = useViewportPosture();
   const railScale = hideRedundantChrome ? tableScale : 1;
   const textScale = 1 + (railScale - 1) * 0.7;
   const buttonPadding = `${Math.round(6 * railScale)}px ${Math.round(2 * railScale)}px`;
@@ -78,7 +79,7 @@ export function PlayerTurnBar({
 
   return (
     <div
-      style={hideRedundantChrome ? { height: Math.round(138 * railScale) } : undefined}
+      style={hideRedundantChrome ? { height: short ? 115 : Math.round(138 * railScale) } : undefined}
       className={hideRedundantChrome ? "relative flex overflow-visible flex-row-reverse items-center" : "z-10 deal-surface-tray flex flex-col shrink-0 relative"}>
       {/* Player indicators */}
       {!hideRedundantChrome && (
@@ -136,11 +137,11 @@ export function PlayerTurnBar({
       {/* Combined turn info bar with deck/discard */}
       <div
         style={hideRedundantChrome ? {
-          height: Math.round(136 * railScale),
+          height: short ? 114 : Math.round(136 * railScale),
           width: Math.round(122 * railScale),
-          padding: railScale > 1 ? `${6 * railScale}px ${8 * railScale}px` : undefined,
+          padding: short ? "4px 8px" : railScale > 1 ? `${6 * railScale}px ${8 * railScale}px` : undefined,
         } : undefined}
-        className={hideRedundantChrome ? "ml-1.5 flex shrink-0 flex-col items-center justify-between gap-1 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-2 py-1.5" : "flex items-center justify-between px-3 py-1.5 shrink-0 mt-1"}>
+        className={hideRedundantChrome ? "ml-1.5 flex shrink-0 flex-col items-center justify-between gap-1 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-2 py-1.5" : `flex items-center justify-between px-3 shrink-0 ${short ? "py-0.5" : "py-1.5 mt-1"}`}>
         {hideRedundantChrome && (
           <div style={textScale > 1 ? { zoom: textScale } : undefined} className="flex w-full flex-col items-center justify-center gap-0.5">
             <strong className="max-w-full truncate text-sm leading-4 font-bold tracking-tight text-[var(--ink-primary)] [font-family:var(--font-display)]">
@@ -260,7 +261,7 @@ export function PlayerTurnBar({
             : "border-t border-white/10 overflow-y-auto max-h-[40vh]"
         }
       >
-        <div className={hideRedundantChrome ? "px-1 pb-1" : "px-3 py-4"}>
+        <div className={hideRedundantChrome ? "px-1 pb-1" : short ? "px-2 py-1.5" : "px-3 py-4"}>
           <CardHand
             cards={me.hand ?? []}
             onCardClick={onCardClick}

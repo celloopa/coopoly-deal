@@ -132,12 +132,12 @@ export function OpeningRoll({ game, playerId }: { game: ClientGameState; playerI
   const leaders = round.filter((r) => r.value === high);
   const winner = leaders.length === 1 ? leaders[0]!.player : game.turnHistory?.[0]?.player;
   return (
-    <div role="status" className="pointer-events-none absolute top-16 left-1/2 z-40 w-max max-w-[92vw] -translate-x-1/2 sm:top-20">
+    <div role="status" className="pointer-events-none absolute top-24 left-1/2 z-40 w-max max-w-[94vw] -translate-x-1/2 sm:top-16">
       <button
         type="button"
         title="Dismiss opening roll (Esc)"
         onClick={() => setDismissed(true)}
-        className="deal-surface-popover pointer-events-auto block max-w-full cursor-pointer rounded-xl px-4 py-3 text-center"
+        className="deal-surface-popover pointer-events-auto block max-w-full cursor-pointer rounded-xl px-3 py-2.5 text-center sm:px-4 sm:py-3"
         style={{ borderColor: rolling ? undefined : "var(--accent)" }}
       >
         <span className="mb-3 flex items-center justify-center gap-2 text-lg font-bold">

@@ -153,7 +153,7 @@ function PropertyBanner({
         overflowWrap: "anywhere",
       }}
     >
-      {name}
+      <span className="property-title">{name}</span>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { CardType } from "../../types/game";
 import { GameCard } from "../cards/GameCard";
 import { BottomSheet } from "../common/BottomSheet";
 import { PrimaryButton, DangerButton } from "../ui/Button";
+import { useLayout, useViewportPosture } from "../../hooks/useLayout";
 import { useHaptics } from "../../hooks/useHaptics";
 import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
@@ -41,6 +42,8 @@ export function ActionPrompt({
   onJustSayNo,
   onAccept,
 }: ActionPromptProps) {
+  const layout = useLayout();
+  const { wideCompact, tallEnoughForHand } = useViewportPosture();
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [minimized, setMinimized] = useState(false);
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
@@ -329,7 +332,7 @@ export function ActionPrompt({
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        className="fixed top-16 left-1/2 z-[110] flex -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-amber-300/70 bg-[#14171c]/95 px-4 py-2 text-sm font-bold text-amber-100 shadow-2xl hover:bg-[#1e232c]"
+        className="fixed top-14 sm:top-16 left-1/2 z-[110] flex -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-amber-300/70 bg-[#14171c]/95 px-4 py-2 text-sm font-bold text-amber-100 shadow-2xl hover:bg-[#1e232c]"
       >
         <span className="size-2 rounded-full bg-amber-300 shadow-[0_0_8px_#fcd34d]" />
         <span>
@@ -340,6 +343,21 @@ export function ActionPrompt({
       </button>
     );
   }
+
+  const handLabel = `${locale === "en" ? "Your hand" : t.common.cards} (${me?.hand?.length ?? 0})`;
+  const handCards = me?.hand && me.hand.length > 0 && (
+    <div className="deal-surface-inset flex flex-wrap gap-1.5 p-2">
+      {me.hand.map((card) => (
+        <GameCard
+          key={card.id}
+          card={card}
+          width={needsPayment ? 68 : 74}
+          disableHover
+          useSocialistTheme={useSocialistTheme}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <BottomSheet
@@ -545,25 +563,29 @@ export function ActionPrompt({
                   .map((card) => {
                     const isSelected = selectedCardIds.includes(card.id);
                     return (
-                      <div key={card.id} className="relative pt-2 pr-1">
-                        <GameCard
-                          card={card}
-                          width={84}
-                          selected={isSelected}
-                          onClick={() => toggleCard(card.id)}
-                          useSocialistTheme={useSocialistTheme}
-                        />
+                      <button
+                        key={card.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => toggleCard(card.id)}
+                        className="flex cursor-pointer flex-col items-center gap-1"
+                      >
                         <span
-                          aria-hidden
-                          className={`pointer-events-none absolute top-0 right-0 z-10 rounded-full border px-1.5 py-0.5 text-[11px] font-black leading-none tabular-nums shadow-md ${
+                          className={`rounded-full border px-1.5 py-0.5 text-[11px] font-black leading-none tabular-nums shadow-md ${
                             isSelected
                               ? "border-emerald-200 bg-emerald-400 text-emerald-950"
-                              : "border-amber-200/70 bg-[#14171c] text-amber-200"
+                              : "border-amber-200/70 bg-amber-950 text-amber-200"
                           }`}
                         >
                           ${card.value}M
                         </span>
-                      </div>
+                        <GameCard
+                          card={card}
+                          width={84}
+                          selected={isSelected}
+                          useSocialistTheme={useSocialistTheme}
+                        />
+                      </button>
                     );
                   })}
               </div>
@@ -578,23 +600,28 @@ export function ActionPrompt({
         </div>
       )}
 
-      {me?.hand && me.hand.length > 0 && (
-        <div className="mb-2">
-          <p className="text-[var(--ink-secondary)] text-xs mb-1">
-            {locale === "en" ? "Your hand" : t.common.cards} ({me.hand.length})
-          </p>
-          <div className="deal-surface-inset flex flex-wrap gap-1.5 p-2">
-            {me.hand.map((card) => (
-              <GameCard
-                key={card.id}
-                card={card}
-                width={needsPayment ? 68 : 74}
-                disableHover
-                useSocialistTheme={useSocialistTheme}
-              />
-            ))}
+      {handCards && (
+        layout === "compact" && needsPayment ? (
+          <details
+            open={wideCompact && tallEnoughForHand}
+            onToggle={(e) => {
+              if (e.currentTarget.open) {
+                e.currentTarget.scrollIntoView({ behavior: "smooth", block: "end" });
+              }
+            }}
+            className="mb-2 deal-surface-inset px-3 open:pb-3"
+          >
+            <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--accent)]">
+              {handLabel}
+            </summary>
+            {handCards}
+          </details>
+        ) : (
+          <div className="mb-2">
+            <p className="text-[var(--ink-secondary)] text-xs mb-1">{handLabel}</p>
+            {handCards}
           </div>
-        </div>
+        )
       )}
     </BottomSheet>
   );

@@ -1,7 +1,7 @@
-// GameTableDesktop — around-the-table layout for ≥1024px viewports.
+// GameTableDesktop — around-the-table layout for ≥880px viewports.
 // Scroll opponent columns independently of the history and hand.
 
-import { useTableScale } from "../../../hooks/useLayout";
+import { useTableScale, useViewportPosture } from "../../../hooks/useLayout";
 import { CardPreview } from "./BankGroup";
 import { OpponentTables, OpponentView } from "./OpponentTables";
 import { useEffect, useRef } from "react";
@@ -95,9 +95,11 @@ export function GameTableDesktop({
   } = useGameTableState(gameState, playerId);
 
   const tableScale = useTableScale();
-  const bottom = me ? Math.round(148 * tableScale) : 80;
-  const pileWidth = Math.round(34 * tableScale);
-  const pileHeight = Math.round(51 * tableScale);
+  const { short } = useViewportPosture();
+  const tight = short && tableScale === 1;
+  const bottom = me ? (tight ? 136 : Math.round(148 * tableScale)) : 80;
+  const pileWidth = tight ? 29 : Math.round(34 * tableScale);
+  const pileHeight = tight ? 44 : Math.round(51 * tableScale);
   useEffect(() => {
     function magnify(event: KeyboardEvent) {
       if (event.key !== "Alt" || event.repeat) return;
@@ -155,7 +157,7 @@ export function GameTableDesktop({
       </div>
 
       <div className="flex flex-1 flex-col min-h-0 pt-[56px] relative z-[4]">
-        <div data-table-panel className="flex-1 min-h-0 flex flex-col px-1.5 pb-1.5 pt-1 overflow-hidden">
+        <div data-table-panel className={`flex-1 min-h-0 flex flex-col px-1.5 overflow-hidden ${tight ? "py-0.5" : "pb-1.5 pt-1"}`}>
           <OpponentView desktop players={opponents} waitingIds={waitingIds}>
             <OpponentTables lanes
               players={visibleOpponents}
@@ -167,17 +169,19 @@ export function GameTableDesktop({
         </div>
         {!me && <div className="flex h-20 shrink-0 items-center justify-center gap-4">{piles}</div>}
         {me && (
-          <div data-platter data-deal-player={me.id} className="deal-dashboard" style={{ height: bottom }}>
+          <div data-platter data-deal-player={me.id} className={tight ? "deal-dashboard py-1" : "deal-dashboard"} style={{ height: bottom }}>
             <div
               className="deal-dashboard-grid"
               style={{
+                gap: tight ? 4 : undefined,
                 gridTemplateColumns: `${Math.round(52 * tableScale)}px minmax(0, 1fr)`,
                 maxWidth: tableScale > 1 ? 2160 : undefined,
               }}
             >
-              <div className="deal-piles">{piles}</div>
+              <div className="deal-piles" style={tight ? { gap: 0 } : undefined}>{piles}</div>
               <YourTableGrid
                 tableScale={tableScale}
+                tight={tight}
                 me={me}
                 settings={gameState.settings}
                 isMyTurn={isMyTurn}
@@ -210,6 +214,7 @@ export function GameTableDesktop({
 
 interface YourTableGridProps {
   tableScale: number;
+  tight: boolean;
   me: ClientPlayer;
   settings: ClientGameState["settings"];
   isMyTurn: boolean;
@@ -231,6 +236,7 @@ interface YourTableGridProps {
 
 function YourTableGrid({
   tableScale,
+  tight,
   me,
   settings,
   isMyTurn,
@@ -261,7 +267,7 @@ function YourTableGrid({
       style={{
         display: "grid",
         gridTemplateColumns: "minmax(0, 1fr) minmax(380px, 50%)",
-        gap: 8,
+        gap: tight ? 4 : 8,
         alignItems: "center",
         minHeight: 0,
         flex: 1,
@@ -277,7 +283,7 @@ function YourTableGrid({
           display: "flex",
           alignItems: "center",
           padding: "0 2px",
-          height: Math.round(138 * tableScale),
+          height: tight ? 115 : Math.round(138 * tableScale),
         }}
         className="scrollbar-hide"
       >
@@ -298,7 +304,7 @@ function YourTableGrid({
           display: "flex",
           flexDirection: "column",
           borderLeft: "1px solid var(--deal-divider)",
-          paddingLeft: 8,
+          paddingLeft: tight ? 4 : 8,
         }}
       >
         {bottomBar}

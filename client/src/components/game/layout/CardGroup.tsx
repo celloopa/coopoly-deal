@@ -91,7 +91,7 @@ export function CardGroup({
   const soc = useGameStore((s) => s.useSocialistTheme);
   if (!cards.length) return null;
   const resolvedWidth = cardWidth ?? (compact ? 76 : 90);
-  const stackStep = compact ? 26 : Math.round(resolvedWidth * 0.32);
+  const stackStep = compact ? 30 : Math.round(resolvedWidth * 0.32);
   function face(card: Card, width: number) {
     return (
       <GameCard
@@ -137,6 +137,7 @@ export function CardGroup({
         {cards.map((card, index) => (
           <PartialCard
             key={card.id}
+            data-compact-buried={(compact && index < cards.length - 1) || undefined}
             index={index}
             count={cards.length}
             data-inspect-card

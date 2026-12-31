@@ -374,21 +374,18 @@ html:lang(ur) body {
    Base + legacy
    ============================================================ */
 
-body {
+html, body {
+  background-color: #0d1b13;
+  color-scheme: dark;
   margin: 0;
-  min-height: 100vh;
-  /* Use dynamic viewport height where supported so the body fills the
-     visible area as Android Chrome's URL bar shows/hides. Without this,
-     100vh = the largest viewport (chrome retracted) and bottom content
-     gets clipped when chrome is visible and the page can't scroll. */
-  min-height: 100dvh;
+  padding: 0;
+  min-height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
   font-family: var(--font-ui);
   color: #1c1a14;
-  /* Safe area insets for iOS/Android */
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
 }
 
 #root {
@@ -409,6 +406,29 @@ body {
 /* --notice-height is 0 unless the maintenance banner is up, in which case it
    is the bar's measured height. Every full-screen surface gives up that much
    room rather than being pushed off the bottom of the viewport. */
+/* Leave the full name visible when a buried card is brought forward. */
+[data-compact-buried]:not([data-stack-front]):not(:hover) .property-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: min(1em, 9px);
+  line-height: 1.05;
+}
+
+/* Keep safe areas inside the viewport height, including on standalone iOS. */
+.h-dynamic-screen,
+.min-h-dynamic-screen {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.min-h-dynamic-screen.p-4 {
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
 .h-dynamic-screen {
   height: calc(100vh - var(--notice-height, 0px)); /* fallback: no dvh */
   height: calc(100dvh - var(--notice-height, 0px));
@@ -416,6 +436,32 @@ body {
 .min-h-dynamic-screen {
   min-height: calc(100vh - var(--notice-height, 0px));
   min-height: calc(100dvh - var(--notice-height, 0px));
+}
+
+@media (display-mode: standalone) {
+  .h-dynamic-screen,
+  .min-h-dynamic-screen {
+    padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+  }
+
+  /* The absolute compact table bypasses its parent's padding. */
+  .h-dynamic-screen [data-compact-game] {
+    margin-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media (height < 660px) {
+  [data-compact-game] [data-table-panel] {
+    min-height: 200px !important; /* Override the inline 185px minimum. */
+  }
+
+  [data-compact-game] [data-platter] > :first-child {
+    padding-block: 2px;
+  }
+
+  [data-compact-game] [data-platter] .scrollbar-hide {
+    max-height: 112px !important; /* Keep the bank scrollable on short covers. */
+  }
 }
 
 /* Corner chrome (rules, settings, music) is fixed to the viewport, so unlike
