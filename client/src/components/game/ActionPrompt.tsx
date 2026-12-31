@@ -571,6 +571,31 @@ export function ActionPrompt({
           )}
         </>
       )}
+
+      {!needsPayment && me && (
+        <div className="mb-3">
+          <OpponentTables players={[me]} />
+        </div>
+      )}
+
+      {me?.hand && me.hand.length > 0 && (
+        <div className="mb-2">
+          <p className="text-[var(--ink-secondary)] text-xs mb-1">
+            {locale === "en" ? "Your hand" : t.common.cards} ({me.hand.length})
+          </p>
+          <div className="deal-surface-inset flex flex-wrap gap-1.5 p-2">
+            {me.hand.map((card) => (
+              <GameCard
+                key={card.id}
+                card={card}
+                width={needsPayment ? 68 : 74}
+                disableHover
+                useSocialistTheme={useSocialistTheme}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </BottomSheet>
   );
 }
