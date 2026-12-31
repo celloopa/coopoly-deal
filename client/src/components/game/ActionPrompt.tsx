@@ -268,61 +268,49 @@ export function ActionPrompt({
   const soc = useSocialistTheme;
 
   const excess = selectedTotal - amountDue;
-  // The sheet footer stays mounted as players inspect the opponent boards.
-  // Tapping the readout returns to the choices without submitting anything.
+  const paymentReadout = needsPayment && (
+    <span
+      role="status"
+      aria-atomic="true"
+      className="inline-flex items-center gap-1 rounded-lg border border-[var(--surface-hairline-strong)] bg-[var(--surface-inset)] px-2.5 py-1 text-base font-bold leading-none tabular-nums"
+    >
+      <span className={canSubmitPayment ? "text-[var(--ink-money)]" : "text-[var(--ink-primary)]"}>
+        ${selectedTotal}M
+      </span>
+      <span className="text-[var(--ink-muted)]">/</span>
+      <span className="text-[var(--ink-rent)]">${amountDue}M</span>
+    </span>
+  );
+
   const footerButtons = (
-    <>
+    <div className="flex gap-2 [&>button]:min-w-0 [&>button]:wrap-anywhere max-sm:[&>button]:px-2!">
       {needsPayment && (
-        <button
-          type="button"
-          className="mb-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 deal-surface-inset px-2 py-2 text-sm tabular-nums hover:bg-[var(--surface-hover)]"
-          onClick={() => responseStart.current?.scrollIntoView({block: "start"})}
+        <PrimaryButton
+          onClick={() => onPayWithCards(selectedCardIds)}
+          disabled={!canSubmitPayment}
+          fullWidth
+          size="lg"
         >
-          <span role="status" aria-atomic="true" className="flex flex-wrap items-center justify-center gap-2">
-            <span className="text-lg font-bold">
-              <span className={canSubmitPayment ? "text-[var(--ink-money)]" : "text-[var(--ink-primary)]"}>
-                ${selectedTotal}M
-              </span>
-              <span className="text-[var(--ink-muted)]"> / </span>
-              <span className="text-[var(--ink-rent)]">${amountDue}M</span>
-            </span>
-            {excess > 0 && !mustPayAll && (
-              <span className="rounded-full bg-[color-mix(in_oklab,var(--ink-rent)_12%,transparent)] px-2 py-1 text-xs font-semibold text-[var(--ink-rent)]">
-                +${excess}M · {locale === "en" ? "No change" : t.rulesBody.payNoChange.replace(/<\/?b>/g, "")}
-              </span>
-            )}
-          </span>
-        </button>
+          {totalTableValue === 0
+            ? soc ? t.socialist.nothingToContribute : t.prompts.cantPay
+            : selectedCardIds.length > 0
+              ? soc ? t.socialist.contribute : t.prompts.pay
+              : soc ? t.socialist.selectResources : t.prompts.selectCards}
+        </PrimaryButton>
       )}
-      <div className="flex gap-2 [&>button]:min-w-0 [&>button]:wrap-anywhere max-sm:[&>button]:px-2!">
-        {needsPayment && (
-          <PrimaryButton
-            onClick={() => onPayWithCards(selectedCardIds)}
-            disabled={!canSubmitPayment}
-            fullWidth
-            size="lg"
-          >
-            {totalTableValue === 0
-              ? soc ? t.socialist.nothingToContribute : t.prompts.cantPay
-              : selectedCardIds.length > 0
-                ? soc ? t.socialist.contribute : t.prompts.pay
-                : soc ? t.socialist.selectResources : t.prompts.selectCards}
-          </PrimaryButton>
-        )}
 
-        {!needsPayment && (
-          <PrimaryButton onClick={onAccept} fullWidth size="lg">
-            {soc ? t.socialist.comply : t.prompts.accept}
-          </PrimaryButton>
-        )}
+      {!needsPayment && (
+        <PrimaryButton onClick={onAccept} fullWidth size="lg">
+          {soc ? t.socialist.comply : t.prompts.accept}
+        </PrimaryButton>
+      )}
 
-        {hasJustSayNo && (
-          <DangerButton onClick={onJustSayNo} fullWidth size="lg">
-            {soc ? `${t.socialist.counterIntelligence}!` : `${t.actions.justSayNo}!`}
-          </DangerButton>
-        )}
-      </div>
-    </>
+      {hasJustSayNo && (
+        <DangerButton onClick={onJustSayNo} fullWidth size="lg">
+          {soc ? `${t.socialist.counterIntelligence}!` : `${t.actions.justSayNo}!`}
+        </DangerButton>
+      )}
+    </div>
   );
 
   const actionTitle = getActionTitle();
@@ -366,15 +354,18 @@ export function ActionPrompt({
       closable={false}
       title={actionTitle}
       headerAction={
-        <button
-          type="button"
-          onClick={() => setMinimized(true)}
-          aria-label="Peek table"
-          title="Peek table (game stays paused)"
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-[var(--surface-hairline-strong)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]"
-        >
-          <Eye size={16} aria-hidden />
-        </button>
+        <>
+          {paymentReadout}
+          <button
+            type="button"
+            onClick={() => setMinimized(true)}
+            aria-label="Peek table"
+            title="Peek table (game stays paused)"
+            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-[var(--surface-hairline-strong)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]"
+          >
+            <Eye size={16} aria-hidden />
+          </button>
+        </>
       }
       height="h-auto"
       reference={{
@@ -384,13 +375,18 @@ export function ActionPrompt({
       footer={footerButtons}
       playSound={true}
     >
-      <p ref={responseStart} className="mb-2 flex items-baseline gap-1.5 text-sm text-[var(--ink-secondary)]">
+      <p ref={responseStart} className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-[var(--ink-secondary)]">
         {needsPayment && !isJSNChain ? (
           <>
             <span>{locale === "en" ? "From" : ""}</span>
             <strong className="text-base font-bold text-[var(--ink-primary)]">
               {sourcePlayer?.name ?? t.prompts.someone}
             </strong>
+            {excess > 0 && !mustPayAll && (
+              <span className="rounded-full bg-[color-mix(in_oklab,var(--ink-rent)_12%,transparent)] px-2 py-0.5 text-xs font-semibold text-[var(--ink-rent)]">
+                +${excess}M · {locale === "en" ? "No change" : t.rulesBody.payNoChange.replace(/<\/?b>/g, "")}
+              </span>
+            )}
           </>
         ) : (
           getActionDescription()
