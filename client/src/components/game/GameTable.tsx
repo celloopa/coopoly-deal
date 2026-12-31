@@ -621,6 +621,7 @@ export function GameTable({
       {layoutMode === "table" ? (
         <GameTableDesktop
           floatingHand={isHandFloating}
+          onToggleFloatingHand={() => setHandMode(isHandFloating ? "docked" : "floating")}
           summary={summary}
           waitingIds={waitingIds}
           gameState={gameState}

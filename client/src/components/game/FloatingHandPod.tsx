@@ -5,6 +5,19 @@ import { useTableScale } from "../../hooks/useLayout";
 
 type Point = { x: number; y: number };
 const positionKey = "deal-floating-hand-pos";
+const scaleKey = "deal-floating-hand-scale";
+const MIN_USER_SCALE = 0.8;
+const MAX_USER_SCALE = 1.35;
+
+function savedScale(): number {
+  try {
+    const val = Number(localStorage.getItem(scaleKey));
+    if (Number.isFinite(val)) {
+      return Math.max(MIN_USER_SCALE, Math.min(MAX_USER_SCALE, val));
+    }
+  } catch { /* Ignore invalid or unavailable storage. */ }
+  return 1;
+}
 
 function savedPosition(): Point | null {
   try {
@@ -35,9 +48,18 @@ interface FloatingHandPodProps {
 
 export function FloatingHandPod({ count, isMyTurn, onDock, children }: FloatingHandPodProps) {
   const scale = useTableScale();
+  const [userScale, setUserScale] = useState<number>(savedScale);
   const [collapsed, setCollapsed] = useState(false);
   const podRef = useRef<HTMLDivElement>(null);
   const drag = useRef<(Point & { id: number }) | null>(null);
+  const resize = useRef<{ id: number; startX: number; startScale: number; baseWidth: number } | null>(null);
+  const totalScale = scale * userScale;
+
+  function persistScale(next: number) {
+    try {
+      localStorage.setItem(scaleKey, String(Math.round(next * 100) / 100));
+    } catch { /* Resizing still works without storage. */ }
+  }
 
   useLayoutEffect(() => {
     const pod = podRef.current!;
@@ -65,7 +87,7 @@ export function FloatingHandPod({ count, isMyTurn, onDock, children }: FloatingH
     <div
       ref={podRef}
       className={`deal-surface-popover fixed z-40 overflow-visible border border-white/15 shadow-2xl ${collapsed ? "rounded-full" : "rounded-2xl"}`}
-      style={{ width: collapsed ? "max-content" : Math.round(380 * scale) }}
+      style={{ width: collapsed ? "max-content" : Math.round(380 * totalScale) }}
     >
       <div
         className="flex cursor-grab touch-none select-none items-center gap-1 py-1 pr-1.5 pl-3 text-sm font-semibold text-white active:cursor-grabbing"
@@ -105,7 +127,58 @@ export function FloatingHandPod({ count, isMyTurn, onDock, children }: FloatingH
           <ArrowDownToLine size={16} />
         </button>
       </div>
-      {!collapsed && children}
+      {!collapsed && (
+        <div className="relative overflow-visible">
+          <div style={userScale !== 1 ? { zoom: userScale } : undefined}>
+            {children}
+          </div>
+          <div
+            role="separator"
+            aria-label="Resize hand"
+            title="Drag to resize (double-click to reset)"
+            className="absolute right-0.5 bottom-0.5 z-20 flex size-5 cursor-nwse-resize touch-none items-end justify-end rounded-br-2xl p-1 text-white/35 hover:text-amber-200"
+            onDoubleClick={() => {
+              setUserScale(1);
+              persistScale(1);
+            }}
+            onPointerDown={(event) => {
+              if (!event.isPrimary || event.button !== 0) return;
+              event.stopPropagation();
+              resize.current = {
+                id: event.pointerId,
+                startX: event.clientX,
+                startScale: userScale,
+                baseWidth: 380 * scale,
+              };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              const r = resize.current;
+              if (r?.id !== event.pointerId) return;
+              const delta = (event.clientX - r.startX) / r.baseWidth;
+              const next = Math.max(
+                MIN_USER_SCALE,
+                Math.min(MAX_USER_SCALE, Math.round((r.startScale + delta) * 20) / 20),
+              );
+              setUserScale(next);
+            }}
+            onPointerUp={(event) => {
+              if (resize.current?.id === event.pointerId) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+            }}
+            onLostPointerCapture={(event) => {
+              if (resize.current?.id !== event.pointerId) return;
+              resize.current = null;
+              persistScale(userScale);
+            }}
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M9 3L3 9M9 6.5L6.5 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+          </div>
+        </div>
+      )}
     </div>,
     document.body,
   );

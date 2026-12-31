@@ -5,6 +5,7 @@ import { useTableScale, useViewportPosture } from "../../../hooks/useLayout";
 import { CardPreview } from "./BankGroup";
 import { OpponentTables, OpponentView } from "./OpponentTables";
 import { useEffect, useRef } from "react";
+import { ArrowDownToLine, PictureInPicture2 } from "lucide-react";
 import type {
   ClientGameState,
   Card,
@@ -58,12 +59,14 @@ interface GameTableDesktopProps {
     createNewSet?: boolean,
   ) => void;
   setDraggingCard: (card: Card | null) => void;
+  onToggleFloatingHand?: () => void;
   /** Bottom-bar (turn pill, end turn, hand). Already handles hand interactions. */
   bottomBar: React.ReactNode;
 }
 
 export function GameTableDesktop({
   floatingHand,
+  onToggleFloatingHand,
   waitingIds,
   gameState,
   playerId,
@@ -171,7 +174,7 @@ export function GameTableDesktop({
         </div>
         {!me && <div className="flex h-20 shrink-0 items-center justify-center gap-4">{piles}</div>}
         {me && (
-          <div data-platter data-deal-player={me.id} className={tight ? "deal-dashboard py-1" : "deal-dashboard"} style={{ height: bottom }}>
+          <div data-platter data-deal-player={me.id} className={`relative ${tight ? "deal-dashboard py-1" : "deal-dashboard"}`} style={{ height: bottom }}>
             <div
               className="deal-dashboard-grid"
               style={{
@@ -200,6 +203,22 @@ export function GameTableDesktop({
                 bottomBar={bottomBar}
               />
             </div>
+            {onToggleFloatingHand && (
+              <button
+                type="button"
+                onClick={onToggleFloatingHand}
+                title={floatingHand ? "Dock hand to bottom tray" : "Pop out movable hand"}
+                aria-label={floatingHand ? "Dock hand" : "Pop out hand"}
+                aria-pressed={floatingHand}
+                className={`absolute bottom-1.5 left-1/2 z-20 grid size-7 -translate-x-1/2 cursor-pointer place-items-center rounded-full border shadow-md transition-colors ${
+                  floatingHand
+                    ? "border-amber-300/60 bg-[#14171c]/95 text-amber-200 hover:bg-[#1e232c]"
+                    : "border-white/15 bg-black/50 text-white/65 hover:border-white/30 hover:bg-black/75 hover:text-white"
+                }`}
+              >
+                {floatingHand ? <ArrowDownToLine size={14} aria-hidden /> : <PictureInPicture2 size={14} aria-hidden />}
+              </button>
+            )}
           </div>
         )}
       </div>
