@@ -30,6 +30,7 @@ import {
 
 interface Props {
   lanes?: boolean;
+  horizontal?: boolean;
   players: Pick<ClientPlayer, "id" | "name" | "properties" | "bank">[];
   nextId?: string;
   waitingIds?: string[];
@@ -65,17 +66,14 @@ function opponentLaneWidth(
         (sum, set, i) =>
           sum +
           set.cards.length * cardWidth +
-          // Multi-card unfolded sets and 1-away sets get a framed container (6px padding + 1px border each side).
-          (set.cards.length > 1
-            ? (set.cards.length - 1) * 6 + 14
-            : oneAway(set)
-              ? 14
-              : 0) +
+          // Every partial set shares the same 6px padding + 1px border frame for alignment.
+          (set.cards.length > 1 ? (set.cards.length - 1) * 6 : 0) +
+          14 +
           (i > 0 ? 16 : 0),
         0,
       )
     : partialSets.reduce(
-        (sum, set, i) => sum + cardWidth + (oneAway(set) ? 14 : 0) + (i > 0 ? 12 : 0),
+        (sum, _set, i) => sum + cardWidth + 14 + (i > 0 ? 12 : 0),
         0,
       );
   const completeWidth = unfoldCompletes
@@ -98,6 +96,7 @@ function opponentLaneWidth(
 // A read-only view. Never mount drag targets or use private hand data here.
 export function OpponentTables({
   lanes,
+  horizontal,
   players,
   highlight,
   nextId,
@@ -134,15 +133,18 @@ export function OpponentTables({
     return name + " · " + card.value + "M";
   }
 
+  const rowScroll = Boolean(lanes || horizontal);
   return (
     <div
       className={`shrink-0 text-(--ink-primary) ${
         lanes
           ? "flex h-full flex-nowrap items-stretch gap-2"
-          : "grid items-stretch gap-1.5"
+          : horizontal
+            ? "flex h-full flex-nowrap items-stretch gap-1.5"
+            : "grid items-stretch gap-1.5"
       }`}
       style={{
-        gridTemplateColumns: lanes
+        gridTemplateColumns: rowScroll
           ? undefined
           : "repeat(auto-fit,minmax(min(100%, clamp(148px, 23vw, 248px)),1fr))",
       }}
@@ -210,9 +212,16 @@ export function OpponentTables({
                 height: "100%",
                 overflowY: "auto",
               }),
+              ...(horizontal && !lanes && {
+                flex: players.length <= 2 ? "1 0 0px" : "0 0 min(46%, 220px)",
+                minWidth: players.length <= 2 ? 0 : 164,
+                scrollSnapAlign: "start",
+                height: "100%",
+                overflowY: "auto",
+              }),
               borderColor: highlight === p.id ? "var(--accent)" : undefined,
             }}
-            className={`${lanes ? "flex flex-col" : ""} deal-surface-card min-w-0 p-1.5 ${highlight === p.id ? "ring-1 ring-inset ring-amber-300/60" : ""}`}
+            className={`${rowScroll ? "flex flex-col" : ""} deal-surface-card min-w-0 p-1.5 ${highlight === p.id ? "ring-1 ring-inset ring-amber-300/60" : ""}`}
           >
             <div
               className="flex shrink-0 items-center gap-1.5 text-sm font-bold"
@@ -306,7 +315,6 @@ export function OpponentTables({
                       const nearComplete = !isComplete && oneAway(set);
                       const groupedUnfolded =
                         !isComplete && unfoldPartials && set.cards.length > 1;
-                      const framed = nearComplete || groupedUnfolded;
                       const setAccent = PROPERTY_COLOR_HEX[set.color];
                       const cards = [
                         ...set.cards,
@@ -322,17 +330,17 @@ export function OpponentTables({
                           key={cards[0]?.id ?? set.color}
                           data-deal-color={set.color}
                           data-one-away={nearComplete || undefined}
-                          className={`max-w-full ${framed ? "rounded-lg p-1.5" : ""}`}
+                          className={`max-w-full ${!isComplete ? "rounded-lg border border-transparent p-1.5" : ""}`}
                           style={
                             nearComplete
                               ? {
-                                  border: `1px solid color-mix(in srgb, ${setAccent} 62%, transparent)`,
+                                  borderColor: `color-mix(in srgb, ${setAccent} 62%, transparent)`,
                                   background: `color-mix(in srgb, ${setAccent} 13%, transparent)`,
                                   boxShadow: `0 0 12px color-mix(in srgb, ${setAccent} 22%, transparent)`,
                                 }
                               : groupedUnfolded
                                 ? {
-                                    border: `1px solid color-mix(in srgb, ${setAccent} 34%, transparent)`,
+                                    borderColor: `color-mix(in srgb, ${setAccent} 34%, transparent)`,
                                     background: `color-mix(in srgb, ${setAccent} 8%, transparent)`,
                                   }
                                 : undefined
@@ -341,7 +349,7 @@ export function OpponentTables({
                           {count && !isComplete && (
                             <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold">
                               <span
-                                className="size-2.5 rounded-sm"
+                                className="size-2.5 rounded-sm ring-1 ring-white/25"
                                 style={{
                                   background: setAccent,
                                 }}
@@ -469,7 +477,7 @@ export function OpponentView({
         className={
           desktop
             ? "@container min-h-0 flex-1 snap-x snap-proximity overflow-x-auto overscroll-x-contain"
-            : "min-h-0 overflow-y-auto"
+            : "min-h-0 flex-1 snap-x snap-proximity overflow-x-auto overscroll-x-contain"
         }
       >
         {children}

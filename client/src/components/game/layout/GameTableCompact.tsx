@@ -231,6 +231,7 @@ export function GameTableCompact({
           onToggleExpand={() => setOppExpanded((v) => !v)}
         >
           <OpponentTables
+            horizontal
             players={visibleOpponents}
             waitingIds={waitingIds}
             nextId={nextId}
