@@ -90,7 +90,9 @@ export function GameSettingsPanel({
   };
 
   const applyRuleSet = (ruleSet: SettingsRuleSet) => {
-    onSettingsChange({ ...ruleSet.settings });
+    onSettingsChange(settings.asyncMode
+      ? { ...ruleSet.settings, asyncMode: true, turnTimer: 0 }
+      : ruleSet.settings);
   };
 
   const handleSaveRuleSet = () => {
@@ -192,6 +194,11 @@ export function GameSettingsPanel({
                 borderTop: "1px solid var(--surface-hairline)",
               }}
             >
+              <label className="flex items-center justify-between" style={ROW_LABEL_STYLE}>
+                Async (Turn-Based)
+                <Toggle checked={!!settings.asyncMode} disabled={!isHost}
+                  onChange={asyncMode => onSettingsChange({ ...settings, asyncMode, turnTimer: asyncMode ? 0 : 60 })} />
+              </label>
               {/* ── Room visibility ── */}
               {onPublicChange && (
                 <div
@@ -476,15 +483,16 @@ export function GameSettingsPanel({
                     }}
                   >
                     <span style={LABEL_STYLE}>{t.gameSettings.turnTimer}</span>
+                    {settings.asyncMode ? <span className="text-xs text-[var(--ink-muted)]">Off (Async)</span> :
                     <CheckTile
                       checked={settings.turnTimer > 0}
                       onChange={(next) =>
                         updateSetting("turnTimer", next ? 60 : 0)
                       }
                       disabled={!isHost}
-                    />
+                    />}
                   </div>
-                  {settings.turnTimer > 0 && (
+                  {!settings.asyncMode && settings.turnTimer > 0 && (
                     <div
                       style={{
                         display: "flex",

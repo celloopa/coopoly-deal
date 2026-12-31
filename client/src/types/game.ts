@@ -45,6 +45,7 @@ export interface Card {
 }
 
 export interface GameSettings {
+  asyncMode?: boolean;
   maxHandSize: number;
   turnTimer: number;
   allowDuplicateSets: boolean;
@@ -57,6 +58,7 @@ export interface GameSettings {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
+  asyncMode: false,
   maxHandSize: 7,
   turnTimer: 60,
   allowDuplicateSets: true,
@@ -163,6 +165,7 @@ export interface PropertySet {
 }
 
 export interface ClientPlayer {
+  resigned?: boolean;
   id: string;
   name: string;
   handCount: number;
@@ -568,7 +571,25 @@ export interface ServerNotice {
   showCountdown?: boolean;
 }
 
+export interface MyGameSummary {
+  roomCode: string;
+  phase: GamePhase;
+  asyncMode: boolean;
+  playerId: string;
+  playerName: string;
+  players: { id: string; name: string; connected: boolean; resigned?: boolean }[];
+  turnPlayerName: string | null;
+  waitingOnMe: boolean;
+  waitingReason: "turn" | "action" | "wildcard" | null;
+  waitingOnNames: string[];
+  lastActivityAt: number;
+  winnerName: string | null;
+}
+
+export type ClientMessage = { type: "NUDGE" };
+
 export type ServerMessage =
+  | { type: "NUDGED"; payload: { by: string; targets: string[]; notified: number } }
   | {
       type: "ROOM_JOINED";
       payload: { playerId: string; roomCode: string; state: ClientGameState };

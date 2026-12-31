@@ -39,6 +39,7 @@ export interface Card {
 }
 
 export interface GameSettings {
+  asyncMode?: boolean;
   maxHandSize: number;
   turnTimer: number;
   allowDuplicateSets: boolean;
@@ -51,6 +52,7 @@ export interface GameSettings {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
+  asyncMode: false,
   maxHandSize: 7,
   turnTimer: 60,
   allowDuplicateSets: true,
@@ -97,6 +99,8 @@ export function sanitizeSettings(input: unknown): Partial<GameSettings> {
   // maxHandSize 999 is the panel's "no limit"; turnTimer 0 is "off".
   int("maxHandSize", 1, 999);
   int("turnTimer", 0, 600);
+  out.asyncMode = raw.asyncMode === true;
+  if (out.asyncMode) out.turnTimer = 0;
   int("movesPerTurn", 1, 5);
   int("setsToWin", 1, 5);
   int("drawCardsPerTurn", 1, 5);
@@ -171,6 +175,7 @@ export interface Player {
   bank: Card[];
   properties: PropertySet[];
   connected: boolean;
+  resigned?: boolean;
   isBot?: boolean;
 }
 
@@ -302,6 +307,7 @@ export interface ClientPlayer {
   bank: Card[];
   properties: PropertySet[];
   connected: boolean;
+  resigned?: boolean;
   hand?: Card[];
   isBot?: boolean;
 }
@@ -322,6 +328,7 @@ export function toClientState(
       bank: p.bank,
       properties: p.properties,
       connected: p.connected,
+      resigned: p.resigned,
       hand: p.id === forPlayerId ? p.hand : undefined,
       isBot: p.isBot,
     })),
@@ -330,7 +337,23 @@ export function toClientState(
 
 // WebSocket message types
 
+export interface MyGameSummary {
+  roomCode: string;
+  phase: GamePhase;
+  asyncMode: boolean;
+  playerId: string;
+  playerName: string;
+  players: { id: string; name: string; connected: boolean; resigned?: boolean }[];
+  turnPlayerName: string | null;
+  waitingOnMe: boolean;
+  waitingReason: "turn" | "action" | "wildcard" | null;
+  waitingOnNames: string[];
+  lastActivityAt: number;
+  winnerName: string | null;
+}
+
 export type ClientMessage =
+  | { type: "NUDGE" }
   | {
       type: "JOIN_ROOM";
       // playerId is the caller's previous seat, if it has one. Optional: a
@@ -455,6 +478,7 @@ export interface ServerNotice {
 }
 
 export type ServerMessage =
+  | { type: "NUDGED"; payload: { by: string; targets: string[]; notified: number } }
   | {
       type: "ROOM_JOINED";
       payload: { playerId: string; roomCode: string; state: ClientGameState };

@@ -1,3 +1,4 @@
+import { PushService } from "./push/web-push.ts";
 import { checkInvite, withInvite } from "./invite.ts";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
@@ -17,11 +18,12 @@ const roomStore =
     ? new NullRoomStore()
     : new FileRoomStore(ROOM_SNAPSHOT_PATH);
 
-// Rooms are snapshotted on the way down, not on a timer. Set a millisecond
+// Async rooms snapshot on broadcasts. Other rooms save on shutdown. Set a millisecond
 // value here to also snapshot periodically, trading steady disk writes for
 // surviving a kill the process never sees coming.
 const SNAPSHOT_INTERVAL_MS = Number(process.env.ROOM_SNAPSHOT_INTERVAL_MS) || 0;
 
+const pushService = new PushService();
 const roomManager = new RoomManager(roomStore, undefined, SNAPSHOT_INTERVAL_MS);
 
 // The maintenance banner. Written to disk alongside the room snapshot so the
@@ -30,12 +32,17 @@ const notices = new NoticeService(process.env.NOTICE_PATH || "./data/notice.json
 notices.load();
 
 const { handlers: wsHandlers, resumeBotTurns, stopBroadcasting } =
-  createWebSocketHandlers(roomManager, notices);
+  createWebSocketHandlers(roomManager, notices, pushService);
 
 // Pick up where the previous process left off. Clients reconnect on their own
 // (the socket retries after 2s and re-sends JOIN_ROOM from stored credentials),
 // so all that's needed here is having the rooms back before they arrive.
 const restoredRooms = roomManager.restore();
+// Restoring an existing prompt is not a new notification.
+for (const code of restoredRooms) {
+  const game = roomManager.getRoom(code)!;
+  void pushService.notifyStateTransition(game, pushService.waitingKey(game));
+}
 resumeBotTurns(restoredRooms);
 
 const app = new Hono();
@@ -50,7 +57,7 @@ if (process.env.PRIVATE_INVITE_FILE) {
 }
 
 // API routes
-app.route("/api", createApiRoutes(roomManager, notices));
+app.route("/api", createApiRoutes(roomManager, notices, pushService));
 
 // Health check
 app.get("/health", (c) => c.json({ status: "ok", rooms: roomManager.getRoomCount() }));

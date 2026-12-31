@@ -1,3 +1,4 @@
+import type { TurnAlerts } from "../../hooks/usePushNotifications";
 // Waiting room — redesigned per design's MockupWaitingRoom.
 // Centered "Waiting Room / Room {code}" card with a player list and
 // host controls. Settings panel on the right at desktop, stacked
@@ -22,6 +23,7 @@ import { useLayout } from "../../hooks/useLayout";
 import { PrimaryButton, SecondaryButton } from "../ui/Button";
 
 interface WaitingRoomProps {
+  alerts?: TurnAlerts;
   gameState: ClientGameState;
   playerId: string;
   onStartGame: () => void;
@@ -54,6 +56,7 @@ const PANEL_BG =
 const PANEL_BORDER = "1px solid rgba(245,234,208,0.08)";
 
 export function WaitingRoom({
+  alerts,
   gameState,
   playerId,
   onStartGame,
@@ -73,6 +76,7 @@ export function WaitingRoom({
   const isCompact = layout === "compact";
   const { modal, open, close } = useModalParam();
 
+  const [showAlertHint, setShowAlertHint] = useState(false);
   const [qrEnlarged, setQrEnlarged] = useState(false);
 
   const me = gameState.players.find((p) => p.id === playerId);
@@ -185,10 +189,25 @@ export function WaitingRoom({
               }}
             >
               {gameState.id}
+              {gameState.settings.asyncMode && (
+                <span className="mt-1 block text-xs font-semibold tracking-normal text-[var(--accent)]">Async · No timer</span>
+              )}
             </div>
 
             <CopyRoomLinkButton roomCode={gameState.id} />
           </div>
+          {alerts && (
+            <div className="mb-3 text-center">
+              <button
+                type="button"
+                className="cursor-pointer rounded-full border border-[var(--surface-hairline-strong)] bg-[var(--surface-inset)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] aria-pressed:border-[var(--accent)] aria-pressed:text-[var(--accent)]"
+                aria-pressed={alerts.status === "subscribed"} disabled={alerts.status === "loading"}
+                onClick={() => alerts.hint ? setShowAlertHint(true) : alerts.toggle()}>
+                Turn Notifications · {alerts.status === "subscribed" ? "On" : alerts.status === "loading" ? "…" : "Off"}
+              </button>
+              {showAlertHint && alerts.hint && <p role="status" className="mt-2 text-xs text-[var(--ink-muted)]">{alerts.hint}</p>}
+            </div>
+          )}
 
           <div
             style={{

@@ -1,3 +1,4 @@
+import { PushService } from "../push/web-push.ts";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { timingSafeEqual } from "node:crypto";
@@ -9,8 +10,52 @@ import { track } from "../analytics.ts";
 /** A notice can be announced at most this far ahead — a typo guard, mostly. */
 const MAX_LEAD_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function createApiRoutes(roomManager: RoomManager, notices: NoticeService) {
+export function createApiRoutes(roomManager: RoomManager, notices: NoticeService, push = new PushService()) {
   const api = new Hono();
+  const nonempty = (v: unknown): v is string => typeof v === "string" && !!v.trim();
+
+  api.get("/push/public-key", c => c.json({
+    enabled: push.isEnabled(), publicKey: push.getPublicKey(),
+  }));
+
+  api.post("/push/subscribe", async c => {
+    const body = await c.req.json().catch(() => null);
+    const { roomCode, playerId, subscription: sub } = body ?? {};
+    if (!nonempty(roomCode) || !nonempty(playerId) || !nonempty(sub?.endpoint)
+        || !URL.canParse(sub.endpoint) || new URL(sub.endpoint).protocol !== "https:"
+        || !nonempty(sub.keys?.p256dh) || !nonempty(sub.keys?.auth)) {
+      return c.json({ error: "Invalid subscription" }, 400);
+    }
+    const game = roomManager.getRoom(roomCode);
+    if (!game?.players.some(p => p.id === playerId && !p.resigned && !p.isBot)) {
+      return c.json({ error: "Room or player not found" }, 404);
+    }
+    push.subscribe(roomCode, playerId, {
+      endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+    });
+    return c.json({ ok: true });
+  });
+
+  api.post("/push/unsubscribe", async c => {
+    const body = await c.req.json().catch(() => null);
+    const { roomCode, playerId, endpoint } = body ?? {};
+    if (!nonempty(endpoint) || (roomCode !== undefined && !nonempty(roomCode))
+        || (playerId !== undefined && !nonempty(playerId))) {
+      return c.json({ error: "Invalid subscription" }, 400);
+    }
+    push.unsubscribe(endpoint, roomCode, playerId);
+    return c.json({ ok: true });
+  });
+
+  api.post("/rooms/my-games", async c => {
+    const body = await c.req.json().catch(() => null);
+    if (!Array.isArray(body?.entries) || !body.entries.every((entry: any) =>
+      nonempty(entry?.roomCode) && (entry.playerId === undefined || nonempty(entry.playerId))
+      && (entry.playerName === undefined || nonempty(entry.playerName)))) {
+      return c.json({ error: "Invalid entries" }, 400);
+    }
+    return c.json({ games: roomManager.listGamesForPlayer(body.entries) });
+  });
 
   // The body is optional: a client may pass the settings and visibility it
   // remembers from the creator's last game so the lobby opens already

@@ -1,9 +1,11 @@
+import { PushService } from "../push/web-push.ts";
 import type { ServerWebSocket } from "bun";
 import {
   type ClientMessage,
   type ServerMessage,
   GamePhase,
   toClientState,
+  sanitizeSettings,
 } from "../models/types.ts";
 import { RoomManager } from "../rooms/room-manager.ts";
 import { BotPlayer } from "../engine/bot.ts";
@@ -48,6 +50,7 @@ const seatHoldTimers = new Map<string, Timer>();
 export function createWebSocketHandlers(
   roomManager: RoomManager,
   notices?: NoticeService,
+  pushService = new PushService(),
 ) {
   function send(ws: GameWebSocket, message: ServerMessage): void {
     ws.send(JSON.stringify(message));
@@ -154,6 +157,8 @@ export function createWebSocketHandlers(
       }
     }
 
+    roomManager.persistRoomIfAsync(roomCode);
+    void pushService.notifyStateTransition(game).catch(err => console.error("[push]", err));
     broadcastPublicRoomsIfChanged();
   }
 
@@ -222,6 +227,8 @@ export function createWebSocketHandlers(
   });
 
   roomManager.setOnRoomCleaned((roomCode, playerIds) => {
+    try { pushService.pruneRoom(roomCode); }
+    catch (err) { console.error("[push] Cleanup failed", err); }
     for (const id of playerIds) {
       playerSockets.delete(id);
     }
@@ -249,7 +256,16 @@ export function createWebSocketHandlers(
     }
 
     try {
+      if (ws.data.playerId && playerSockets.get(ws.data.playerId) !== ws) {
+        throw new Error("Seat opened in another tab");
+      }
       switch (msg.type) {
+        case "NUDGE":
+          void handleNudge(ws).catch(err => send(ws, {
+            type: "ERROR", payload: { message: err.message ?? "Nudge failed" },
+          }));
+          break;
+
         case "JOIN_ROOM":
           handleJoinRoom(
             ws,
@@ -792,25 +808,11 @@ export function createWebSocketHandlers(
           .map((pid) => game.players.find((pl) => pl.id === pid))
           .filter((p) => p?.isBot);
 
-        if (action.justSayNoChain && botsToRespond.length === 0) {
-          const chainTargetId = action.justSayNoChain.targetPlayerId;
-
-          const sourcePlayer = game.players.find(
-            (p) => p.id === action.sourcePlayerId,
-          );
-          if (sourcePlayer?.isBot && sourcePlayer.id !== chainTargetId) {
-            botsToRespond = [sourcePlayer];
-          }
-
-          if (botsToRespond.length === 0) {
-            const initiatorId = action.justSayNoChain.initiatorTargetId;
-            const botTarget = game.players.find(
-              (p) => p.id === initiatorId && p.isBot && p.id !== chainTargetId,
-            );
-            if (botTarget) {
-              botsToRespond = [botTarget];
-            }
-          }
+        if (action.justSayNoChain) {
+          const chain = action.justSayNoChain;
+          const responder = chain.targetPlayerId === action.sourcePlayerId
+            ? chain.initiatorTargetId : action.sourcePlayerId;
+          botsToRespond = game.players.filter(p => p.isBot && p.id === responder);
         }
 
         if (botsToRespond.length === 0) return;
@@ -844,6 +846,7 @@ export function createWebSocketHandlers(
           const currentAction = game.turn?.pendingAction;
           if (
             currentAction &&
+            !currentAction.justSayNoChain &&
             !currentAction.respondedPlayerIds.includes(bot.id) &&
             currentAction.targetPlayerIds.includes(bot.id)
           ) {
@@ -918,7 +921,10 @@ export function createWebSocketHandlers(
     if (game.phase !== GamePhase.Waiting)
       throw new Error("Cannot change settings after game started");
 
-    game.settings = { ...game.settings, ...settings };
+    const wasAsync = game.settings.asyncMode;
+    const updated = sanitizeSettings({ ...game.settings, ...settings });
+    game.settings = { ...game.settings, ...updated };
+    if (wasAsync && !game.settings.asyncMode) roomManager.persist();
     sendStateToAll(roomCode);
   }
 
@@ -1003,6 +1009,16 @@ export function createWebSocketHandlers(
     sendStateToAll(roomCode);
   }
 
+  async function handleNudge(ws: GameWebSocket) {
+    const { roomCode, playerId } = ws.data;
+    const game = roomCode && roomManager.getRoom(roomCode);
+    if (!game || !playerId) throw new Error("Not in a game");
+    const by = game.players.find(p => p.id === playerId)?.name;
+    if (!by) throw new Error("Player not found");
+    const result = await pushService.nudge(game, playerId);
+    send(ws, { type: "NUDGED", payload: { by, ...result } });
+  }
+
   function handleResign(ws: GameWebSocket): void {
     const { roomCode, playerId } = ws.data;
     if (!roomCode || !playerId) throw new Error("Not in a game");
@@ -1066,6 +1082,12 @@ export function createWebSocketHandlers(
     // than someone quitting, so hold the seat rather than dropping it. Lobbies
     // and finished games have nothing to hold — leaving those costs nothing.
     const player = game.players.find((p) => p.id === playerId);
+    if (game.settings.asyncMode && player &&
+        (game.phase === GamePhase.Playing || game.phase === GamePhase.Waiting)) {
+      player.connected = false;
+      sendStateToAll(roomCode);
+      return;
+    }
     if (game.phase === GamePhase.Playing && player?.connected) {
       player.connected = false;
       broadcastToRoom(roomCode, {
@@ -1100,6 +1122,13 @@ export function createWebSocketHandlers(
     ws.data.playerId = null;
     ws.data.roomCode = null;
     cancelSeatHold(playerId);
+    const game = roomManager.getRoom(roomCode);
+    if (game?.settings.asyncMode && game.phase === GamePhase.Playing) {
+      const player = game.players.find(p => p.id === playerId);
+      if (player) player.connected = false;
+      sendStateToAll(roomCode);
+      return;
+    }
     dropPlayer(roomCode, playerId);
   }
 

@@ -1,5 +1,7 @@
+import { getWaitingTargets } from "../push/web-push.ts";
 import {
   type GameSettings,
+  type MyGameSummary,
   type GameState,
   type Player,
   type PublicRoomSummary,
@@ -13,6 +15,8 @@ import {
 } from "./room-store.ts";
 
 const ROOM_CODE_LENGTH = 6;
+export const ASYNC_ROOM_TIMEOUT_MS = 14 * 24 * 60 * 60 * 1000;
+export const ASYNC_LOBBY_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 const ROOM_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes of inactivity
 const FINISHED_ROOM_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes after game ends
 // Waiting rooms nobody is connected to are reaped fast so the public
@@ -100,7 +104,7 @@ export class RoomManager {
         continue;
       }
       this.rooms.set(game.id, game);
-      if (game.phase === GamePhase.Playing) {
+      if (!game.settings.asyncMode && game.phase === GamePhase.Playing) {
         this.reclaimDeadlines.set(game.id, now + this.reclaimWindowMs);
       }
       restored.push(game.id);
@@ -124,6 +128,19 @@ export class RoomManager {
     // A finished game is minutes from being swept anyway, and its result has
     // already been shown to everyone who was there.
     if (game.phase === GamePhase.Finished) return false;
+
+    if (game.settings.asyncMode) {
+      if (!game.players.length || now - game.lastActivityAt > this.timeoutFor(game)) return false;
+      for (const player of game.players) {
+        if (!player.isBot) player.connected = false;
+      }
+      game.settings.turnTimer = 0;
+      if (game.turn) {
+        game.turn.expiresAt = null;
+        game.turn.pausedTimeLeft = null;
+      }
+      return true;
+    }
 
     // Too old to be worth reviving — cleanupInactiveRooms would bin it shortly.
     if (now - game.lastActivityAt > ROOM_TIMEOUT_MS) return false;
@@ -197,6 +214,10 @@ export class RoomManager {
       rooms.push(game);
     }
     return rooms;
+  }
+
+  persistRoomIfAsync(code: string) {
+    if (this.rooms.get(code)?.settings.asyncMode) this.persist();
   }
 
   setOnStateChange(callback: (roomCode: string) => void) {
@@ -295,6 +316,7 @@ export class RoomManager {
     if (options?.settings) {
       game.settings = { ...game.settings, ...options.settings };
     }
+    if (game.settings.asyncMode) game.settings.turnTimer = 0;
     if (options?.isPublic) game.isPublic = true;
     this.rooms.set(code, game);
     return game;
@@ -312,24 +334,14 @@ export class RoomManager {
     const game = this.rooms.get(code);
     if (!game) throw new Error("Game not found");
 
-    // A player coming back reclaims the seat they already hold instead of
-    // being dealt a second one. This matters most in a lobby, where a dropped
-    // socket the server has not noticed yet would otherwise leave a duplicate
-    // row behind, cost the host their place at index 0, and keep refreshing
-    // lastActivityAt so the room never ages out. Matching on the id is safe
-    // where matching on the name would not be: it is a UUID the client keeps
-    // to itself, so typing someone's name cannot take their seat.
-    if (playerId) {
-      const existing = game.players.find((p) => p.id === playerId);
-      if (existing) {
-        existing.connected = true;
-        // Renaming is a lobby-only privilege, same as UPDATE_PLAYER_NAME.
-        if (game.phase === GamePhase.Waiting && playerName) {
-          existing.name = playerName;
-        }
-        game.lastActivityAt = Date.now();
-        return { game, player: existing, reclaimed: true };
-      }
+    // Prefer the saved seat ID. Async players can also return from a fresh tab.
+    const existing = this.findSeat(game, playerId, game.settings.asyncMode ? playerName : undefined);
+    if (existing) {
+      if (existing.resigned) throw new Error("You already resigned from this game");
+      existing.connected = true;
+      if (game.phase === GamePhase.Waiting && playerName) existing.name = playerName;
+      game.lastActivityAt = Date.now();
+      return { game, player: existing, reclaimed: true };
     }
 
     // Straight after a restart, fall back to the name for a client that came
@@ -356,6 +368,7 @@ export class RoomManager {
     if (!game) throw new Error("Game not found");
     const player = game.players.find((p) => p.id === playerId);
     if (!player) throw new Error("Player not found in game");
+    if (player.resigned) throw new Error("You already resigned from this game");
     player.connected = true;
     return game;
   }
@@ -429,21 +442,54 @@ export class RoomManager {
     this.reclaimDeadlines.delete(code);
   }
 
+  private findSeat(game: GameState, id?: string, name?: string) {
+    const seat = game.players.find(p => p.id === id)
+      ?? (name ? game.players.find(p => !p.isBot && p.name.toLowerCase() === name.trim().toLowerCase()) : undefined);
+    return seat?.isBot ? undefined : seat;
+  }
+
+  listGamesForPlayer(entries: { roomCode: string; playerId?: string; playerName?: string }[]): MyGameSummary[] {
+    const games: MyGameSummary[] = [];
+    const seen = new Set<string>();
+    for (const entry of entries) {
+      const game = this.rooms.get(entry.roomCode);
+      if (!game || Date.now() - game.lastActivityAt > this.timeoutFor(game)) continue;
+      const seat = this.findSeat(game, entry.playerId, entry.playerName);
+      if (!seat || seat.resigned || seen.has(seat.id)) continue;
+      seen.add(seat.id);
+      const waiting = getWaitingTargets(game);
+      const reason = waiting.find(t => t.playerId === seat.id)?.reason ?? null;
+      const name = (id?: string | null) => game.players.find(p => p.id === id)?.name ?? null;
+      games.push({
+        roomCode: game.id, phase: game.phase, asyncMode: !!game.settings.asyncMode,
+        playerId: seat.id, playerName: seat.name,
+        players: game.players.map(({ id, name, connected, resigned }) => ({ id, name, connected, resigned })),
+        turnPlayerName: name(game.turn?.playerId),
+        waitingOnMe: reason !== null, waitingReason: reason,
+        waitingOnNames: waiting.map(t => name(t.playerId)!),
+        lastActivityAt: game.lastActivityAt, winnerName: name(game.winner),
+      });
+    }
+    return games.sort((a, b) => Number(b.waitingOnMe) - Number(a.waitingOnMe)
+      || b.lastActivityAt - a.lastActivityAt);
+  }
+
+  private timeoutFor(game: GameState) {
+    if (game.phase === GamePhase.Finished) return FINISHED_ROOM_TIMEOUT_MS;
+    if (game.settings.asyncMode) {
+      if (game.phase === GamePhase.Playing) return ASYNC_ROOM_TIMEOUT_MS;
+      if (game.players.length) return ASYNC_LOBBY_TIMEOUT_MS;
+    }
+    if (game.phase === GamePhase.Waiting && !game.players.some(p => p.connected && !p.isBot)) {
+      return ABANDONED_LOBBY_TIMEOUT_MS;
+    }
+    return ROOM_TIMEOUT_MS;
+  }
+
   private cleanupInactiveRooms(): void {
     const now = Date.now();
     for (const [code, game] of this.rooms) {
-      // A waiting room with no connected humans is abandoned — nobody can
-      // revive it, and if it's public it clutters the browser.
-      const isAbandonedLobby =
-        game.phase === GamePhase.Waiting &&
-        !game.players.some((p) => p.connected && !p.isBot);
-      const timeout =
-        game.phase === GamePhase.Finished
-          ? FINISHED_ROOM_TIMEOUT_MS
-          : isAbandonedLobby
-            ? ABANDONED_LOBBY_TIMEOUT_MS
-            : ROOM_TIMEOUT_MS;
-      if (now - game.lastActivityAt > timeout) {
+      if (now - game.lastActivityAt > this.timeoutFor(game)) {
         const playerIds = game.players.map((p) => p.id);
         this.rooms.delete(code);
         this.reclaimDeadlines.delete(code);

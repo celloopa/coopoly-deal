@@ -1,3 +1,5 @@
+import { usePushNotifications, type TurnAlerts } from "./hooks/usePushNotifications";
+import { getSeatForRoom, rememberSeat } from "./hooks/useMyGames";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Routes,
@@ -57,6 +59,7 @@ function AppMain() {
 
   const {
     playerId,
+    roomCode,
     playerName,
     gameState,
     isSpectating,
@@ -108,7 +111,7 @@ function AppMain() {
   const [isReconnecting, setIsReconnecting] = useState(() => {
     if (location.pathname.startsWith("/spectate/")) return true;
     if (!requestedRoom) return false;
-    if (playerName?.trim()) return true;
+    if (playerName?.trim() || getSeatForRoom(requestedRoom)) return true;
     try {
       const saved = JSON.parse(localStorage.getItem("coopoly-settings") ?? "{}");
       return !!saved?.state?.playerName?.trim();
@@ -139,8 +142,14 @@ function AppMain() {
       const isSpectatingNow = () => useGameStore.getState().isSpectating;
 
       switch (msg.type) {
-        case "ROOM_JOINED":
-          setPlayer(msg.payload.playerId, playerName ?? "Player");
+        case "NUDGED":
+          setToast(msg.payload.targets.length ? "Nudged " + msg.payload.targets.join(", ") : "Nudge sent");
+          break;
+        case "ROOM_JOINED": {
+          const { state, roomCode, playerId } = msg.payload;
+          const name = state.players.find(p => p.id === playerId)?.name ?? playerName ?? "Player";
+          rememberSeat(roomCode, playerId, name);
+          setPlayer(playerId, name);
           setRoomCode(msg.payload.roomCode);
           setGameState(msg.payload.state);
           setSpectating(false);
@@ -155,6 +164,7 @@ function AppMain() {
             navigate(`/room/${msg.payload.roomCode}`, { replace: true });
           }
           break;
+        }
 
         case "GAME_STATE_UPDATE": {
           // Read the previous socket update, even if React batched several frames.
@@ -336,13 +346,15 @@ function AppMain() {
     }
     const path = window.location.pathname;
     const code = roomFromPath(path);
+    const seat = code ? getSeatForRoom(code) : undefined;
+    pn = seat?.playerName || pn;
     if (code && pn?.trim()) {
       sendRef.current({
         type: "JOIN_ROOM",
         payload: {
           roomCode: code,
           playerName: pn.trim(),
-          playerId: rc === code ? pid || undefined : undefined,
+          playerId: (rc === code && pid) || seat?.playerId,
         },
       });
     } else if (path === "/games") {
@@ -418,7 +430,7 @@ function AppMain() {
       // not sending it says so plainly.
       const { roomCode: storedRoom, playerId: storedId } =
         useGameStore.getState();
-      const previousId = storedRoom === code ? storedId : null;
+      const previousId = (storedRoom === code && storedId) || getSeatForRoom(code)?.playerId;
       setPlayer("", name);
       send({
         type: "JOIN_ROOM",
@@ -435,7 +447,7 @@ function AppMain() {
   // Remembered settings ride along with the create request, so the room is
   // born with them. Applying them afterwards over the socket meant the lobby
   // painted the defaults first and visibly rewrote itself a beat later.
-  const handleCreateRoom = useCallback(async (name: string) => {
+  const handleCreateRoom = useCallback(async (name: string, options?: { asyncMode?: boolean }) => {
     if (import.meta.env.VITE_DISABLE_MUSIC !== "true") startMusic();
     const { preferredSettings, preferredIsPublic } = useGameStore.getState();
     try {
@@ -443,10 +455,13 @@ function AppMain() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          settings: preferredSettings,
-          isPublic: preferredIsPublic,
+          settings: options?.asyncMode
+            ? { ...preferredSettings, asyncMode: true, turnTimer: 0 }
+            : preferredSettings,
+          isPublic: options?.asyncMode ? false : preferredIsPublic,
         }),
       });
+      if (!res.ok) throw new Error();
       const data = await res.json();
       handleJoinRoom(data.roomCode, name);
     } catch {
@@ -504,17 +519,45 @@ function AppMain() {
     send({ type: "REMATCH" });
   }, [send]);
 
+  const handleNudge = () => send({ type: "NUDGE" });
+  const push = usePushNotifications();
+  const { syncRoom } = push;
+  const asyncMode = gameState?.settings.asyncMode;
+  useEffect(() => {
+    if (asyncMode && roomCode && playerId) void syncRoom(roomCode, playerId);
+  }, [asyncMode, roomCode, playerId, syncRoom]);
+
+  useEffect(() => {
+    if (push.error) setToast(push.error);
+  }, [push.error, setToast]);
+
+  const hint = push.status === "needs-home-screen"
+    ? "In Safari, tap Share → Add to Home Screen to enable iPhone turn alerts."
+    : push.status === "denied" ? "Allow notifications in your browser settings."
+    : push.status === "unsupported" ? "Turn alerts are unavailable here." : undefined;
+  const alerts: TurnAlerts | undefined = asyncMode && roomCode && playerId ? {
+    status: push.status,
+    hint,
+    toggle: () => {
+      if (hint) setToast(hint);
+      else if (push.status === "subscribed") void push.disable(roomCode, playerId);
+      else if (push.status === "prompt") void push.enable(roomCode, playerId);
+    },
+  } : undefined;
+
   const handleGoHome = useCallback(() => {
     // Say so before hanging up: mid-game, a socket that just closes has its
     // seat held for a minute in case its owner is coming straight back.
-    send({ type: "LEAVE_ROOM" });
+    if (!(asyncMode && gameState?.phase === GamePhase.Playing)) {
+      send({ type: "LEAVE_ROOM" });
+    }
     disconnect();
     reset();
     navigate("/", { replace: true });
     setTimeout(() => {
       connect();
     }, 100);
-  }, [send, disconnect, reset, connect, navigate]);
+  }, [send, disconnect, reset, connect, navigate, asyncMode, gameState?.phase]);
 
   const handleResign = useCallback(() => {
     send({ type: "RESIGN" });
@@ -680,19 +723,24 @@ function AppMain() {
           element={
             gameState && playerId ? (
               <WaitingRoom
+                alerts={alerts}
                 gameState={gameState}
                 playerId={playerId}
                 onStartGame={handleStartGame}
                 onUpdateSettings={(settings) => {
                   send({ type: "UPDATE_SETTINGS", payload: { settings } });
                   if (gameState.players[0]?.id === playerId) {
-                    useGameStore.getState().setPreferredSettings(settings);
+                    const store = useGameStore.getState();
+                    store.setPreferredSettings(settings.asyncMode
+                      ? { ...settings, asyncMode: false, turnTimer: store.preferredSettings.turnTimer }
+                      : settings);
                   }
                 }}
                 onAddBot={handleAddBot}
                 onRemovePlayer={handleRemovePlayer}
                 onUpdateName={(name) => {
                   send({ type: "UPDATE_PLAYER_NAME", payload: { playerName: name } });
+                  rememberSeat(gameState.id, playerId, name);
                   useGameStore.getState().setPlayer(playerId, name);
                 }}
                 onSetPublic={handleSetPublic}
@@ -707,6 +755,8 @@ function AppMain() {
           element={
             gameState && playerId ? (
               <GameTable
+                alerts={alerts}
+                onNudge={handleNudge}
                 gameState={gameState}
                 playerId={playerId}
                 sessionStats={sessionStats}

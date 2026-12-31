@@ -28,9 +28,13 @@ export class GameEngine {
       Math.floor(Math.random() * 6) + 1,
   ) {}
 
+  private isActiveSeat(state: GameState, player: Player): boolean {
+    return state.settings.asyncMode ? !player.resigned : player.connected;
+  }
+
   private rollForStart(state: GameState): void {
     state.openingRolls = [];
-    let seats = state.players.flatMap((p, i) => p.connected ? [i] : []);
+    let seats = state.players.flatMap((p, i) => this.isActiveSeat(state, p) ? [i] : []);
     state.currentPlayerIndex = 0;
     while (seats.length) {
       const rolls = seats.map(seat => ({
@@ -215,7 +219,7 @@ export class GameEngine {
    * is ever going to send it.
    */
   private handlePlayerLeft(state: GameState, player: Player): void {
-    const remaining = state.players.filter((p) => p.connected);
+    const remaining = state.players.filter((p) => this.isActiveSeat(state, p));
     if (remaining.length <= 1) {
       state.phase = GamePhase.Finished;
       state.winner = remaining[0]?.id ?? null;
@@ -225,6 +229,24 @@ export class GameEngine {
 
     const turn = state.turn;
     if (!turn) return;
+
+    // A resignation forfeited the cards already, so there is nothing to place.
+    if (player.resigned) {
+      if (turn.pendingWildcardAssignment?.playerId === player.id ||
+          turn.pendingWildcardAssignments?.some(a => a.playerId === player.id)) {
+        turn.pendingWildcardAssignments = (turn.pendingWildcardAssignments ?? [])
+          .filter(a => a.playerId !== player.id);
+        turn.pendingWildcardAssignment = turn.pendingWildcardAssignments[0] ?? null;
+        if (!turn.pendingWildcardAssignment && !turn.pendingAction) {
+          turn.phase = TurnPhase.Play;
+          this.resumeAfterResponses(turn);
+          this.tryAutoEndTurn(state);
+        }
+      }
+      if (turn.pendingAction?.justSayNoChain?.initiatorTargetId === player.id) {
+        turn.pendingAction.justSayNoChain = undefined;
+      }
+    }
 
     // A wildcard they were handed still blocks the turn until it's placed.
     for (const assignment of [...(turn.pendingWildcardAssignments ?? [])]) {
@@ -383,6 +405,7 @@ export class GameEngine {
     state.players = state.players.filter((p) => p.connected);
 
     for (const player of state.players) {
+      player.resigned = false;
       player.hand = [];
       player.bank = [];
       player.properties = [];
@@ -396,10 +419,10 @@ export class GameEngine {
   private startTurn(state: GameState, skipped = 0): void {
     const player = state.players[state.currentPlayerIndex]!;
 
-    // Skip disconnected players. Once we've been all the way around the
+    // Skip inactive seats. Once we've been all the way around the
     // table there's nobody left to hand the turn to, so stop rather than
     // recursing until the stack blows.
-    if (!player.connected) {
+    if (!this.isActiveSeat(state, player)) {
       if (skipped >= state.players.length - 1) {
         state.turn = null;
         return;
@@ -423,7 +446,7 @@ export class GameEngine {
       pendingWildcardAssignment: null,
       rentMultiplier: 1,
       expiresAt:
-        state.settings.turnTimer > 0
+        !state.settings.asyncMode && state.settings.turnTimer > 0
           ? Date.now() + state.settings.turnTimer * 1000
           : null,
       pausedTimeLeft: null,
@@ -456,6 +479,7 @@ export class GameEngine {
    * last player finally reconnecting.
    */
   updateTurnForPresence(state: GameState): boolean {
+    if (state.settings.asyncMode) return false;
     if (state.phase !== GamePhase.Playing) return false;
 
     const turn = state.turn;
@@ -503,17 +527,18 @@ export class GameEngine {
     // force-advance regardless of turn timer settings. This prevents
     // bot turns from getting permanently stuck due to edge cases in
     // action resolution or Just Say No chains. Never fire while legitimately
-    // waiting on a connected human player to respond.
+    // waiting on an active human player to respond.
     const BOT_WATCHDOG_MS = 30_000;
     const currentPlayer = state.players[state.currentPlayerIndex];
-    const isConnectedHuman = (id: string) => {
+    const isActiveHuman = (id: string) => {
       const p = state.players.find((pl) => pl.id === id);
-      return Boolean(p && !p.isBot && p.connected);
+      return Boolean(p && !p.isBot && this.isActiveSeat(state, p));
     };
     const waitingOnHuman = (() => {
       const t = state.turn;
       if (!t || t.phase !== TurnPhase.ActionPending) return false;
-      if (t.pendingWildcardAssignment && isConnectedHuman(t.pendingWildcardAssignment.playerId)) {
+      if (t.pendingWildcardAssignments?.some((a) => isActiveHuman(a.playerId)) ||
+          (t.pendingWildcardAssignment && isActiveHuman(t.pendingWildcardAssignment.playerId))) {
         return true;
       }
       const action = t.pendingAction;
@@ -523,10 +548,10 @@ export class GameEngine {
           action.justSayNoChain.targetPlayerId === action.sourcePlayerId
             ? action.justSayNoChain.initiatorTargetId
             : action.sourcePlayerId;
-        return isConnectedHuman(responderId);
+        return isActiveHuman(responderId);
       }
       return action.targetPlayerIds.some(
-        (id) => !action.respondedPlayerIds.includes(id) && isConnectedHuman(id),
+        (id) => !action.respondedPlayerIds.includes(id) && isActiveHuman(id),
       );
     })();
     if (
@@ -594,7 +619,7 @@ export class GameEngine {
     const turn = state.turn;
     if (!turn) return false;
 
-    if (!turn.expiresAt || now < turn.expiresAt) return false;
+    if (state.settings.asyncMode || !turn.expiresAt || now < turn.expiresAt) return false;
 
     let changed = false;
 
@@ -1052,7 +1077,7 @@ export class GameEngine {
 
   private executeBirthday(state: GameState, player: Player, card: Card): void {
     const targetIds = state.players
-      .filter((p) => p.id !== player.id && p.connected)
+      .filter((p) => p.id !== player.id && this.isActiveSeat(state, p))
       .map((p) => p.id);
 
     this.setPendingAction(state, card, {
@@ -1079,7 +1104,7 @@ export class GameEngine {
       throw new Error("You have no properties of that color");
 
     const targetIds = state.players
-      .filter((p) => p.id !== player.id && p.connected)
+      .filter((p) => p.id !== player.id && this.isActiveSeat(state, p))
       .map((p) => p.id);
 
     state.discardPile.push(card);
@@ -1848,7 +1873,7 @@ export class GameEngine {
       if (state.turn?.pendingAction !== action) break;
       if (action.respondedPlayerIds.includes(targetId)) continue;
       const target = state.players.find((p) => p.id === targetId);
-      if (target?.connected) continue;
+      if (target && this.isActiveSeat(state, target)) continue;
       if (!target) {
         // Not at the table at all — there is nothing to collect from them, and
         // waiting on a seat that no longer exists hangs the turn for good.
@@ -2163,6 +2188,7 @@ export class GameEngine {
     }
 
     const player = this.getPlayer(state, playerId);
+    player.resigned = true;
     player.connected = false;
 
     // Remove from properties and bank (forfeit all assets)

@@ -1,9 +1,10 @@
+import type { TurnAlerts } from "../../../hooks/usePushNotifications";
 import { ResponseBadge, BankTotal } from "./TableIndicators";
 // Chrome — TopBar, PlayerCrest, TurnPill, OpponentSeat, OpponentRail.
 // Decorative chrome that sits over the felt surface.
 
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { BookOpen, Settings, Eye } from "lucide-react";
+import { ArrowLeft, Bell, BookOpen, Settings, Eye } from "lucide-react";
 import { useI18n } from "../../../i18n";
 import { GoldStar } from "../../ui/GoldStar";
 
@@ -48,6 +49,8 @@ export function IconButton({ children, onClick, title }: IconButtonProps) {
 // ────────────────────────────────────────────────────────────────────
 
 interface TopBarProps {
+  alerts?: TurnAlerts;
+  nudge?: ReactNode;
   summary?: ReactNode;
   roomCode: string;
   compact?: boolean;
@@ -64,6 +67,8 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  alerts,
+  nudge,
   summary,
   roomCode,
   compact = false,
@@ -80,6 +85,16 @@ export function TopBar({
 }: TopBarProps) {
   const { t } = useI18n();
   const [confirmResign, setConfirmResign] = useState(false);
+  const asyncControls = alerts && (
+    <div className="flex items-center gap-2">
+      <IconButton title="Home" onClick={onLeave}><ArrowLeft size={16} aria-label="Home" /></IconButton>
+      <button title="Turn Notifications" aria-label="Turn Notifications" aria-pressed={alerts.status === "subscribed"}
+        disabled={alerts.status === "loading"} onClick={alerts.toggle}
+        className="grid size-8 place-items-center rounded-lg border border-[var(--surface-hairline)] bg-[var(--surface-inset)] text-[var(--ink-muted)] aria-pressed:border-[var(--accent)] aria-pressed:text-[var(--accent)]">
+        <Bell size={15} />
+      </button>
+    </div>
+  );
 
   return (
     <div
@@ -98,12 +113,18 @@ export function TopBar({
           "linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.0) 100%)",
       }}
     >
+      {alerts && (compact || nudge) && (
+        <div className="absolute inset-x-3 top-full flex h-10 items-center justify-between">
+          {compact && asyncControls}
+          <div className="ml-auto">{nudge}</div>
+        </div>
+      )}
       {/* minWidth/overflow: the header has a fixed height, so if the brand
           wraps it spills out of the bar. Locales with a long resign label
           (de "AUFGEBEN", pt-BR "DESISTIR") squeeze this group — let the
           brand ellipsize instead of wrapping. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, overflow: "hidden" }}>
-        <div
+      <div style={{ display: "flex", alignItems: "center", gap: alerts ? 6 : 12, minWidth: 0, overflow: "hidden" }}>
+        {!alerts && <div
           style={{
             fontFamily: "var(--font-display)",
             fontWeight: 800,
@@ -117,7 +138,7 @@ export function TopBar({
           }}
         >
           {useSocialistTheme ? <><GoldStar size={compact ? 16 : 19} /> {t.socialist.title}</> : compact ? "Deal" : t.lobby.title}
-        </div>
+        </div>}
         <div
           style={{
             fontFamily: "var(--font-mono)",
@@ -133,6 +154,8 @@ export function TopBar({
         >
           {roomCode}
         </div>
+        {alerts && <span className="rounded-full bg-[var(--surface-inset)] px-2 py-1 text-[10px] font-semibold text-[var(--ink-muted)]">Async</span>}
+        {!compact && asyncControls}
         {isSpectating && (
           <div
             style={{

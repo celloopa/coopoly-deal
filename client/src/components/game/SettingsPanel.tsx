@@ -1,3 +1,4 @@
+import type { TurnAlerts } from "../../hooks/usePushNotifications";
 import { useState } from "react";
 import { Pause, Play, SkipForward } from "lucide-react";
 import { useI18n, LOCALES, type Locale } from "../../i18n";
@@ -20,6 +21,7 @@ const pill = "inline-flex min-h-8 items-center justify-center gap-1 rounded-full
 const heading = "flex items-center justify-between gap-2 px-4 pt-3 text-sm font-bold";
 
 interface SettingsPanelProps {
+  alerts?: TurnAlerts;
   isOpen: boolean;
   onClose: () => void;
   currentHandLimit: number;
@@ -37,6 +39,7 @@ interface SettingsPanelProps {
 }
 
 export function SettingsPanel({
+  alerts,
   isOpen,
   onClose,
   currentHandLimit,
@@ -134,6 +137,17 @@ export function SettingsPanel({
 
         <section className="deal-settings-group">
           <h2 className={heading}>{english ? "Audio & Feedback" : t.settings.soundTheme}</h2>
+          {alerts && (
+            <div className="deal-settings-row">
+              <label className="flex w-full items-center justify-between gap-2">
+                <span>Turn Notifications
+                  {alerts.hint && <small className="block text-[var(--ink-muted)]">{alerts.hint}</small>}
+                </span>
+                <Toggle checked={alerts.status === "subscribed"} disabled={alerts.status === "loading"}
+                  onChange={alerts.toggle} />
+              </label>
+            </div>
+          )}
           <div className="deal-settings-row">
             <div className="w-full">
               <label className="flex items-center justify-between gap-2">

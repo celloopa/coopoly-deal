@@ -1,3 +1,5 @@
+import { useMyGames } from "../../hooks/useMyGames";
+import { GamePhase } from "../../types/game";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Settings, Github, ScanLine, Globe } from "lucide-react";
@@ -17,7 +19,7 @@ import { getTheme } from "../../theme/colors";
 import { PrimaryButton, SecondaryButton } from "../ui/Button";
 
 interface LobbyScreenProps {
-  onCreateRoom: (name: string) => void;
+  onCreateRoom: (name: string, options?: { asyncMode?: boolean }) => void;
   onJoinRoom: (code: string, name: string) => void;
   musicControls?: {
     isPlaying: boolean;
@@ -46,6 +48,7 @@ export function LobbyScreen({
   const { sfxEnabled, toggleSfx } = useSoundSettings();
   const themeData = getTheme(theme);
 
+  const { games, forgetRoom } = useMyGames();
   const hasName = !!name.trim();
   const canJoin = roomCode.length === 6 && hasName;
 
@@ -113,7 +116,7 @@ export function LobbyScreen({
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.32, ease: [0.22, 0.9, 0.32, 1] }}
-        className="w-full max-w-md"
+        className="w-full max-w-md py-12"
       >
         <div className="text-center mb-8">
           <h1
@@ -167,6 +170,38 @@ export function LobbyScreen({
             </div>
           )}
         </div>
+
+        {games.length > 0 && (
+          <section className="deal-settings-group mb-4 text-[var(--ink-primary)]">
+            <h2 className="px-4 py-3 text-sm font-bold">Your Games</h2>
+            <div className="max-h-56 overflow-y-auto">
+              {games.map(game => {
+                const finished = game.phase === GamePhase.Finished;
+                const opponents = game.players.filter(p => p.id !== game.playerId).map(p => p.name);
+                const waiting = game.waitingOnNames.join(", ") || game.turnPlayerName;
+                const label = finished ? (game.winnerName ? game.winnerName + " won" : "Finished")
+                  : game.waitingOnMe ? (game.waitingReason === "turn" ? "Your turn" : "Respond")
+                  : waiting ? "Waiting on " + waiting : "In lobby";
+                return (
+                  <div key={game.roomCode} className="flex items-center border-t border-[var(--surface-hairline)]">
+                    <button onClick={() => onJoinRoom(game.roomCode, game.playerName)}
+                      className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left text-sm hover:bg-[var(--surface-hover)]">
+                      <span className="min-w-0 flex-1 truncate">
+                        <span className="block font-mono text-xs text-[var(--ink-muted)]">{game.roomCode}</span>
+                        {opponents.join(", ") || game.playerName}
+                      </span>
+                      <span className={game.waitingOnMe && !finished
+                        ? "rounded-full bg-[var(--accent)] px-2 py-1 text-xs font-bold text-black"
+                        : "max-w-1/2 truncate text-xs text-[var(--ink-muted)]"}>{label}</span>
+                    </button>
+                    {finished && <button className="p-3" aria-label={"Dismiss " + game.roomCode}
+                      onClick={() => forgetRoom(game.roomCode)}>×</button>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <div
           style={{
@@ -226,6 +261,11 @@ export function LobbyScreen({
           >
             {t.lobby.createRoom}
           </PrimaryButton>
+
+          <SecondaryButton fullWidth disabled={!hasName}
+            onClick={() => onCreateRoom(name.trim(), { asyncMode: true })}>
+            New Async Game <span className="ml-2 text-xs text-[var(--ink-muted)]">No timer</span>
+          </SecondaryButton>
 
           {/* Divider */}
           <div

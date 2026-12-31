@@ -1,3 +1,6 @@
+import { BellRing } from "lucide-react";
+import { CopyRoomLinkButton } from "../lobby/CopyRoomLinkButton";
+import type { TurnAlerts } from "../../hooks/usePushNotifications";
 import { GameRulesModal } from "../common/GameRulesModal";
 import { turnOrder } from "./layout/turnOrder";
 import { OpeningRoll } from "./OpeningRoll";
@@ -39,6 +42,7 @@ import { GameTableCompact } from "./layout/GameTableCompact";
 import { useLayout } from "../../hooks/useLayout";
 
 interface GameTableProps {
+  alerts?: TurnAlerts;
   gameState: ClientGameState;
   /** Empty for spectators — they match no player, so no hand is shown. */
   playerId: string;
@@ -70,6 +74,7 @@ interface GameTableProps {
   onAcceptAction: () => void;
   onRematch?: () => void;
   onReturnToLobby?: () => void;
+  onNudge?: () => void;
   onGoHome?: () => void;
   onResign?: () => void;
   musicControls?: {
@@ -87,6 +92,7 @@ interface GameTableProps {
 }
 
 export function GameTable({
+  alerts,
   gameState,
   playerId,
   isSpectating = false,
@@ -103,6 +109,7 @@ export function GameTable({
   onAcceptAction,
   onRematch,
   onReturnToLobby,
+  onNudge,
   onGoHome,
   onResign,
   musicControls,
@@ -210,7 +217,17 @@ export function GameTable({
   const pendingWildcardAssignment =
     gameState.turn?.pendingWildcardAssignments?.[0] ||
     gameState.turn?.pendingWildcardAssignment;
-  const hasResigned = me?.connected === false;
+  const hasResigned = me?.resigned ?? (!gameState.settings.asyncMode && me?.connected === false);
+  const activeAlerts = hasResigned || isSpectating ? undefined : alerts;
+  const waitingOnOthers = waitingIds.length ? waitingIds.some(id => id !== playerId) : !isMyTurn;
+  const nudge = activeAlerts && waitingOnOthers && onNudge ? (
+    <div className="flex items-center gap-2">
+      <button onClick={onNudge} className="flex items-center gap-1 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-3 py-2 text-xs font-bold text-[var(--accent)]">
+        <BellRing size={14} /> Nudge
+      </button>
+      <CopyRoomLinkButton roomCode={gameState.id} />
+    </div>
+  ) : null;
 
   const [isDiscarding, setIsDiscarding] = useState(false);
 
@@ -557,6 +574,8 @@ export function GameTable({
       <TableFeedback gameState={gameState} playerId={playerId} />
       <OpeningRoll key={gameState.startedAt} game={gameState} playerId={playerId} />
       <TopBar
+        alerts={activeAlerts}
+        nudge={nudge}
         summary={docked ? null : summary}
         roomCode={gameState.id}
         compact={layoutMode === "compact"}
@@ -579,6 +598,7 @@ export function GameTable({
         }
       />
 
+      {layoutMode === "table" && nudge && <div className="h-10 shrink-0" />}
       {/* Game area — branches on layout mode */}
       {layoutMode === "table" ? (
         <GameTableDesktop
@@ -598,6 +618,7 @@ export function GameTable({
         />
       ) : (
         <>
+          <div className={activeAlerts ? "relative mt-10 min-h-0 flex-1" : "contents"}>
           <GameTableCompact
             onCancelSelection={() => setArmedCardId(null)}
             waitingIds={waitingIds}
@@ -622,6 +643,7 @@ export function GameTable({
             onCreateNewSet={handleCreateNewSet}
             peekResetSignal={peekResetSignal}
           />
+          </div>
           {gameState.turn && gameState.turn.rentMultiplier > 1 && (
             <div className="absolute top-32 left-1/2 transform -translate-x-1/2 z-10">
               <div
@@ -718,6 +740,7 @@ export function GameTable({
       <CreditsModal isOpen={modal === "credits"} onClose={closeModal} />
 
       <SettingsPanel
+        alerts={activeAlerts}
         isOpen={showSettings}
         onClose={closeModal}
         currentHandLimit={gameState.settings?.maxHandSize ?? 7}
