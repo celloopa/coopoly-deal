@@ -12,6 +12,7 @@ import {
   Minimize2,
 } from "lucide-react";
 import { useGameStore } from "../../../hooks/useGameStore";
+import { useTableScale } from "../../../hooks/useLayout";
 import { useI18n } from "../../../i18n";
 import {
   CardType,
@@ -35,12 +36,16 @@ interface Props {
   highlight?: string | null;
 }
 
-function laneCardWidth(playerCount: number) {
-  if (playerCount <= 1) return 108;
-  if (playerCount === 2) return 94;
-  if (playerCount === 3) return 96;
-  if (playerCount === 4) return 94;
-  return 90;
+function laneCardWidth(playerCount: number, scale: number) {
+  const index = Math.max(0, Math.min(playerCount - 1, 4));
+  const base = [108, 94, 96, 94, 90][index];
+  const max = [156, 138, 140, 132, 126][index];
+  return Math.round(base + (max - base) * (scale - 1) * 2);
+}
+
+function oneAway(set: ClientPlayer["properties"][number]) {
+  return set.color !== PropertyColor.Unassigned &&
+    set.cards.length === SET_SIZE[set.color] - 1;
 }
 
 function opponentLaneWidth(
@@ -49,21 +54,30 @@ function opponentLaneWidth(
   hasBank: boolean,
   collapsed: boolean,
   cardWidth: number,
+  scale: number,
   unfoldPartials: boolean,
   unfoldCompletes: boolean,
 ) {
-  if (collapsed) return 168;
-  if (!partialSets.length && !completeSets.length && !hasBank) return 168;
+  if (collapsed) return Math.round(168 * scale);
+  if (!partialSets.length && !completeSets.length && !hasBank) return Math.round(168 * scale);
   const partialWidth = unfoldPartials
     ? partialSets.reduce(
         (sum, set, i) =>
           sum +
           set.cards.length * cardWidth +
-          Math.max(0, set.cards.length - 1) * 8 +
-          (i > 0 ? 12 : 0),
+          // Multi-card unfolded sets and 1-away sets get a framed container (6px padding + 1px border each side).
+          (set.cards.length > 1
+            ? (set.cards.length - 1) * 6 + 14
+            : oneAway(set)
+              ? 14
+              : 0) +
+          (i > 0 ? 16 : 0),
         0,
       )
-    : partialSets.length * cardWidth + Math.max(0, partialSets.length - 1) * 12;
+    : partialSets.reduce(
+        (sum, set, i) => sum + cardWidth + (oneAway(set) ? 14 : 0) + (i > 0 ? 12 : 0),
+        0,
+      );
   const completeWidth = unfoldCompletes
     ? completeSets.reduce((max, set) => {
         const count =
@@ -76,8 +90,8 @@ function opponentLaneWidth(
     : 0;
   const contentWidth = Math.max(partialWidth, completeWidth);
   return Math.max(
-    completeSets.length ? 188 : 176,
-    Math.min(440, contentWidth + 24),
+    Math.round((completeSets.length ? 188 : 176) * scale),
+    Math.min(Math.round(440 * scale), contentWidth + Math.round(24 * scale)),
   );
 }
 
@@ -90,6 +104,10 @@ export function OpponentTables({
   waitingIds,
 }: Props) {
   const { t } = useI18n();
+  const tableScale = useTableScale();
+  const scale = lanes ? tableScale : 1;
+  const wide = scale >= 1.25;
+  const cardWidth = lanes ? laneCardWidth(players.length, scale) : undefined;
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const soc = useGameStore((s) => s.useSocialistTheme);
   const colorName = (color: PropertyColor) =>
@@ -136,16 +154,18 @@ export function OpponentTables({
         const totalSets = partialSets.length + completeSets.length;
         const unfoldPartials = Boolean(
           lanes &&
+            partialSets.length <= (wide ? 4 : 3) &&
             ((players.length <= 2 && partialCardCount <= 8) ||
-              (players.length === 3 && partialSets.length <= 2 && partialCardCount <= 4)),
+              (players.length === 3 && partialSets.length <= 2 && partialCardCount <= 4) ||
+              (wide && players.length <= 5 && partialSets.length <= 2 && partialCardCount <= 5)),
         );
         const unfoldCompletes = Boolean(
           lanes &&
             ((players.length <= 2 && totalSets <= 5) ||
-              (players.length === 3 && completeSets.length <= 1 && totalSets <= 3)),
+              (players.length === 3 && completeSets.length <= 1 && totalSets <= 3) ||
+              (wide && players.length <= 4 && completeSets.length <= 2)),
         );
         const isCollapsed = collapsed.includes(p.id);
-        const cardWidth = lanes ? laneCardWidth(players.length) : undefined;
         const laneWidth = lanes
           ? opponentLaneWidth(
               partialSets,
@@ -153,6 +173,7 @@ export function OpponentTables({
               p.bank.length > 0,
               isCollapsed,
               cardWidth!,
+              scale,
               unfoldPartials,
               unfoldCompletes,
             )
@@ -162,22 +183,9 @@ export function OpponentTables({
         const setLabel = `${setCount} ${setCount === 1 ? "set" : "sets"}`;
         const close = [
           ...new Set(
-            partialSets
-              .filter(
-                (set) =>
-                  set.color !== PropertyColor.Unassigned &&
-                  set.cards.length === SET_SIZE[set.color] - 1,
-              )
-              .map((set) => set.color),
+            partialSets.filter(oneAway).map((set) => set.color),
           ),
         ];
-        const colors = close.map(
-          (c) => `color-mix(in srgb, ${PROPERTY_COLOR_HEX[c]} 82%, white)`,
-        );
-        const outline =
-          colors.length > 1
-            ? `linear-gradient(135deg, ${colors.join(", ")})`
-            : colors[0];
         return (
           <motion.section
             layout={reduceMotion ? false : "position"}
@@ -192,22 +200,24 @@ export function OpponentTables({
             }
             style={{
               ...(laneWidth !== undefined && {
-                minWidth: laneWidth,
+                // Cap scaled minimums at an equal share of the opponent rail.
+                minWidth: scale > 1
+                  ? `min(${laneWidth}px, calc((100cqw - ${(players.length - 1) * 8}px) / ${players.length}))`
+                  : laneWidth,
+                padding: scale > 1 ? Math.round(6 * scale) : undefined,
                 flex: "1 0 0px",
                 scrollSnapAlign: "start",
                 height: "100%",
                 overflowY: "auto",
               }),
-              ...(outline && {
-                borderWidth: 2,
-                borderTopWidth: 3,
-                borderColor: "transparent",
-                background: `linear-gradient(var(--surface-tray-elevated), var(--surface-tray-elevated)) padding-box, ${outline} border-box`,
-              }),
+              borderColor: highlight === p.id ? "var(--accent)" : undefined,
             }}
             className={`${lanes ? "flex flex-col" : ""} deal-surface-card min-w-0 p-1.5 ${highlight === p.id ? "ring-1 ring-inset ring-amber-300/60" : ""}`}
           >
-            <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold">
+            <div
+              className="flex shrink-0 items-center gap-1.5 text-sm font-bold"
+              style={scale > 1 ? { fontSize: Math.round(14 + 5 * (scale - 1)) } : undefined}
+            >
               <button
                 type="button"
                 aria-expanded={!isCollapsed}
@@ -260,6 +270,7 @@ export function OpponentTables({
                 className={
                   compact
                     ? "shrink-0 whitespace-nowrap [&_.lucide-landmark]:size-3 [&_span[aria-label]]:px-1 [&_span[aria-label]]:text-xs"
+                    : wide ? "shrink-0 whitespace-nowrap [&_.text-sm]:text-base [&_.text-sm]:px-2"
                     : lanes ? "shrink-0 whitespace-nowrap" : undefined
                 }
               >
@@ -282,7 +293,7 @@ export function OpponentTables({
                     key={index}
                     className={
                       lanes
-                        ? `flex w-full flex-wrap items-start ${index === 0 ? "gap-3" : "gap-1.5"} empty:hidden ${
+                        ? `flex w-full flex-wrap items-start ${index === 1 ? "gap-1.5" : unfoldPartials ? "gap-4" : "gap-3"} empty:hidden ${
                             index === 1 && partialSets.length > 0
                               ? "mt-3 border-t border-(--surface-hairline) pt-2.5"
                               : ""
@@ -292,6 +303,11 @@ export function OpponentTables({
                   >
                     {sets.map((set) => {
                       const isComplete = isSetComplete(set);
+                      const nearComplete = !isComplete && oneAway(set);
+                      const groupedUnfolded =
+                        !isComplete && unfoldPartials && set.cards.length > 1;
+                      const framed = nearComplete || groupedUnfolded;
+                      const setAccent = PROPERTY_COLOR_HEX[set.color];
                       const cards = [
                         ...set.cards,
                         ...(set.house ? [set.house] : []),
@@ -305,14 +321,29 @@ export function OpponentTables({
                         <div
                           key={cards[0]?.id ?? set.color}
                           data-deal-color={set.color}
-                          className="max-w-full"
+                          data-one-away={nearComplete || undefined}
+                          className={`max-w-full ${framed ? "rounded-lg p-1.5" : ""}`}
+                          style={
+                            nearComplete
+                              ? {
+                                  border: `1px solid color-mix(in srgb, ${setAccent} 62%, transparent)`,
+                                  background: `color-mix(in srgb, ${setAccent} 13%, transparent)`,
+                                  boxShadow: `0 0 12px color-mix(in srgb, ${setAccent} 22%, transparent)`,
+                                }
+                              : groupedUnfolded
+                                ? {
+                                    border: `1px solid color-mix(in srgb, ${setAccent} 34%, transparent)`,
+                                    background: `color-mix(in srgb, ${setAccent} 8%, transparent)`,
+                                  }
+                                : undefined
+                          }
                         >
                           {count && !isComplete && (
                             <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold">
                               <span
                                 className="size-2.5 rounded-sm"
                                 style={{
-                                  background: PROPERTY_COLOR_HEX[set.color],
+                                  background: setAccent,
                                 }}
                               />
                               <span className="font-mono text-(--ink-secondary)">{count}</span>
@@ -328,6 +359,7 @@ export function OpponentTables({
                             unfolded={isComplete ? unfoldCompletes : unfoldPartials}
                             compact={!lanes}
                             cardWidth={cardWidth}
+                            tableScale={scale}
                             title={colorName(set.color) + count}
                             color={set.color}
                             complete={isComplete}

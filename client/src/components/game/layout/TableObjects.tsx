@@ -12,6 +12,7 @@ import { BankGroup } from "./BankGroup";
 import { CardBack } from "../../cards/GameCard";
 import type { Card, PropertySet, PropertyColor } from "../../../types/game";
 import type { TouchDropSpec } from "../../../utils/drop-zone";
+import { useTableScale } from "../../../hooks/useLayout";
 import { useI18n } from "../../../i18n";
 
 // ────────────────────────────────────────────────────────────────────
@@ -24,16 +25,19 @@ interface BankStackProps {
 
 export function BankStack({ cards, isYou = true, compact = false, useSocialistTheme = false }: BankStackProps) {
   const { t } = useI18n();
+  const tableScale = useTableScale();
+  const scale = compact ? 1 : tableScale;
   // Deposited actions are worth their cash value and cannot be played again.
   const total = cards.reduce((sum, card) => sum + card.value, 0);
   const bank = useSocialistTheme ? t.socialist.bank : t.common.bank;
   const edges = [...cards].sort((a, b) => b.value - a.value).slice(0, 3);
   return (
     <div
-      className={compact ? "w-[56px] pt-3" : "w-[66px] pt-3"}
+      className="pt-3"
+      style={{ width: compact ? 56 : Math.round(66 * scale) }}
     >
       <BankGroup owner={isYou ? t.common.you : bank} cards={cards}>
-        <span className="group relative isolate block w-full" style={{ height: compact ? 82 : 98 }}>
+        <span className="group relative isolate block w-full" style={{ height: compact ? 82 : Math.round(98 * scale) }}>
           {edges.map((card, i) => (
             <span
               key={card.id}
@@ -59,7 +63,7 @@ export function BankStack({ cards, isYou = true, compact = false, useSocialistTh
             <strong
               data-deal-bank
               className="leading-none font-extrabold tracking-tight text-(--ink-money) tabular-nums"
-              style={{ fontSize: (compact ? 18 : 21) - (total >= 100 ? 5 : total >= 10 ? 3 : 0) }}
+              style={{ fontSize: Math.round(((compact ? 18 : 21) - (total >= 100 ? 5 : total >= 10 ? 3 : 0)) * scale) }}
             >
               ${total}M
             </strong>

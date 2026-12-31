@@ -4,12 +4,11 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useTableScale } from "../../../hooks/useLayout";
 import { useI18n } from "../../../i18n";
 import { useGameStore } from "../../../hooks/useGameStore";
 import { CardType, getCardTypeLabel, type Card, type PropertyColor } from "../../../types/game";
 import { GameCard } from "../../cards/GameCard";
-
-const previewCardWidth = 80;
 
 // Use the browser's top layer so neither the gallery nor a payment sheet clips the bank.
 export function BankGroup({ owner, cards, children }: {
@@ -66,6 +65,8 @@ export function CardPreview({
   children: ReactNode;
 }) {
   const soc = useGameStore((s) => s.useSocialistTheme);
+  const tableScale = useTableScale();
+  const previewCardWidth = Math.round(80 * tableScale);
   const panelId = useId();
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);

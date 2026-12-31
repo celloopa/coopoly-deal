@@ -148,6 +148,8 @@ function PropertyBanner({
         textAlign: "center",
         textTransform: "var(--property-name-case, none)",
         whiteSpace: "var(--property-name-wrap, normal)",
+        overflow: "hidden",
+        textOverflow: "var(--property-name-overflow, clip)",
         overflowWrap: "anywhere",
       }}
     >
@@ -156,24 +158,19 @@ function PropertyBanner({
   );
 }
 
-const TABLE_CARD_MAX_SCALE = 112 / 96;
-
 function PropertyBody({
   color,
   value,
   rents,
   setSize,
   fontScale = 1,
-  useSocialistTheme = false,
 }: {
   color: PropertyColor;
   value: number;
   rents: number[];
   setSize: number;
   fontScale?: number;
-  useSocialistTheme?: boolean;
 }) {
-  const { t } = useI18n();
   return (
     <div
       className="paper-grain"
@@ -186,21 +183,6 @@ function PropertyBody({
           "linear-gradient(180deg, var(--card-paper) 0%, var(--card-paper-2) 100%)",
       }}
     >
-      {fontScale > TABLE_CARD_MAX_SCALE && (
-        <div
-          style={{
-            fontSize: 8 * fontScale,
-            letterSpacing: "0.08em",
-            color: "var(--card-ink-soft)",
-            lineHeight: 1.15,
-            textAlign: "center",
-            textTransform: "uppercase",
-            fontWeight: 600,
-          }}
-        >
-          {useSocialistTheme ? t.socialist.rent : t.actions.rent}
-        </div>
-      )}
       <div
         style={{
           flex: 1,
@@ -287,7 +269,6 @@ function PropertyCardContent({
         rents={rents}
         setSize={setSize}
         fontScale={fontScale}
-        useSocialistTheme={useSocialistTheme}
       />
     </>
   );

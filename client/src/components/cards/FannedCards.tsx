@@ -1,3 +1,4 @@
+import { useTableScale } from "../../hooks/useLayout";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { motion } from "framer-motion";
 import type { Card } from "../../types/game";
@@ -242,6 +243,8 @@ export function HoverFanHand({
   peekedDefault = null,
   resetSignal = null,
 }: HoverFanHandProps) {
+  const tableScale = useTableScale();
+  const lift = Math.round(26 * tableScale);
   const n = items.length;
   const mid = (n - 1) / 2;
   const railRef = useRef<HTMLDivElement>(null);
@@ -264,9 +267,9 @@ export function HoverFanHand({
   const [railW, setRailW] = useState(700);
 
   // CardHand supplies pre-rendered faces. Size only the in-tray copies.
-  const cardWidth = Math.min(80, sourceWidth);
+  const cardWidth = Math.round(Math.min(80, sourceWidth) * tableScale);
   const faceScale = cardWidth / sourceWidth;
-  const fanHeight = Math.round(sourceHeight * faceScale) + 14;
+  const fanHeight = Math.round(sourceHeight * faceScale) + Math.round(14 * tableScale);
 
   // Measure rail width via ResizeObserver so the fan fits at any container size.
   useLayoutEffect(() => {
@@ -283,11 +286,11 @@ export function HoverFanHand({
     return () => window.removeEventListener("resize", measure);
   }, []);
 
-  const sideMargin = 7;
+  const sideMargin = 7 * tableScale;
   const effective = Math.max(240, railW - 2 * sideMargin);
   const fitSpread = (effective - cardWidth) / Math.max(1, n - 1);
   const step = cardWidth * Math.min(0.6, 3.24 / Math.max(1, n - 1));
-  const baseSpread = Math.max(15, Math.min(spread ?? step, fitSpread));
+  const baseSpread = Math.max(15 * tableScale, Math.min(spread == null ? step : spread * tableScale, fitSpread));
   const maxAngle = Math.min(5, mid * 2);
   const centerX = railW - sideMargin - cardWidth / 2 - mid * baseSpread;
 
@@ -317,11 +320,11 @@ export function HoverFanHand({
           border-radius: var(--r-card);
         }
         [data-fan-hand] > [data-hand-slot][data-peeking] > div {
-          transform: translateY(-26px) rotate(0deg) scale(1.12);
+          transform: translateY(-${lift}px) rotate(0deg) scale(1.12);
           box-shadow: 0 9px 16px rgba(0,0,0,0.38), 0 2px 4px rgba(0,0,0,0.25);
         }
         [data-deal-zoom] [data-fan-hand] > [data-hand-slot][data-peeking] > div {
-          transform: translateY(-26px) rotate(0deg) scale(1.2);
+          transform: translateY(-${lift}px) rotate(0deg) scale(1.2);
         }
         @media (prefers-reduced-motion: no-preference) {
           [data-fan-hand] > [data-hand-slot] > div {
@@ -346,7 +349,7 @@ export function HoverFanHand({
         {items.map((item, i) => {
           const x = (i - mid) * baseSpread;
           const angle = ((i - mid) / Math.max(1, mid)) * maxAngle;
-          const drop = 8 * (angle / 5) ** 2;
+          const drop = 8 * tableScale * (angle / 5) ** 2;
           return (
             <div
               key={item.id}
@@ -354,7 +357,7 @@ export function HoverFanHand({
               data-selected={selectedId === item.id || undefined}
               style={{
                 position: "absolute",
-                bottom: 6,
+                bottom: 6 * tableScale,
                 left: centerX,
                 transform: `translateX(calc(-50% + ${x}px))`,
                 ["--fan-pose" as string]: `translateY(${drop}px) rotate(${angle}deg)`,

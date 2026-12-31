@@ -545,6 +545,7 @@ export function GameTable({
   return (
     <div
       ref={headerRef}
+      data-your-turn={isMyTurn && gameState.phase === GamePhase.Playing ? "true" : undefined}
       className={`h-dynamic-screen no-text-select ${themeData.feltClass} felt-surface flex flex-col overflow-hidden relative`}
       style={{ overscrollBehavior: "none" }}
     >
@@ -554,7 +555,7 @@ export function GameTable({
         </div>
       )}
       <TableFeedback gameState={gameState} playerId={playerId} />
-      <OpeningRoll key={gameState.startedAt} game={gameState} />
+      <OpeningRoll key={gameState.startedAt} game={gameState} playerId={playerId} />
       <TopBar
         summary={docked ? null : summary}
         roomCode={gameState.id}

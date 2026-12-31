@@ -1,8 +1,42 @@
+.deal-turn-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+  opacity: 0;
+  transition: opacity 280ms ease-out;
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--accent, #f0c14a) 80%, transparent),
+    inset 0 0 52px -6px color-mix(in oklab, var(--accent, #f0c14a) 34%, transparent);
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--accent, #f0c14a) 10%, transparent),
+    transparent min(22vh, 180px)
+  );
+}
+
+.felt-surface[data-your-turn="true"] .deal-turn-glow {
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.felt-surface[data-your-turn] :is(.deal-dashboard, [data-platter]) {
+  border-top-color: color-mix(in oklab, var(--accent, #f0c14a) 52%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal-turn-glow {
+    transition: none;
+  }
+}
+
 .deal-feedback {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 39;
+  z-index: 45;
   overflow: hidden;
   contain: strict;
 }

@@ -9,6 +9,7 @@ import {
 import { useSoundManager } from "../../hooks/useSoundManager";
 import {
   CardType,
+  GamePhase,
   SET_SIZE,
   PropertyColor,
   isSetComplete,
@@ -240,6 +241,28 @@ export function TableFeedback({
   playerId: string;
 }) {
   const { play } = useSoundManager();
+  const myTurn = gameState.phase === GamePhase.Playing && gameState.turn?.playerId === playerId;
+  // undefined marks the first snapshot, null an observed opponent turn.
+  const announced = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const key = myTurn ? JSON.stringify([gameState.id, gameState.startedAt, playerId]) : null;
+    if (announced.current === key) return;
+    const initial = announced.current === undefined;
+    announced.current = key;
+    if (!key || document.hidden) return;
+    // Avoid queuing a stale chime before the browser unlocks audio.
+    if (initial && !navigator.userActivation?.hasBeenActive) return;
+    const rounds = gameState.openingRolls?.length ?? 0;
+    if (
+      rounds > 0 &&
+      gameState.startedAt != null &&
+      (gameState.turnHistory?.length ?? 0) <= 1 &&
+      gameState.turn?.cardsPlayed === 0 &&
+      (gameState.serverNow ?? Date.now()) - gameState.startedAt < rounds * 3600
+    ) return;
+    play("yourTurn");
+  }, [myTurn, gameState, playerId, play]);
+
   const last = useRef(gameState);
   const layer = useRef<HTMLDivElement>(null);
   const active = useRef<Active>(new Map());
@@ -414,5 +437,10 @@ export function TableFeedback({
       play(cue);
     }
   }, [gameState, playerId, haptic, play]);
-  return <div aria-hidden="true" className="deal-feedback" ref={layer} />;
+  return (
+    <>
+      <div aria-hidden="true" className="deal-turn-glow" />
+      <div aria-hidden="true" className="deal-feedback" ref={layer} />
+    </>
+  );
 }

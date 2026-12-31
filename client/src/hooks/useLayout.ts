@@ -38,3 +38,36 @@ export function useLayout(): LayoutMode {
 
   return mode;
 }
+
+function pickTableScale(): number {
+  if (typeof window === "undefined") return 1;
+  const { innerWidth: w, innerHeight: h } = window;
+  if (w < 1800 || h < 920) return 1;
+  const widthFactor = Math.min(1.5, 1 + (w - 1600) / 2800);
+  const heightFactor = Math.min(1.5, Math.max(1, h / 920));
+  return Math.round(Math.min(widthFactor, heightFactor) * 20) / 20;
+}
+
+/**
+ * Responsive desktop scale factor for large / ultrawide monitors.
+ * Returns `1` on standard laptops (<1800px wide or <920px tall),
+ * scaling smoothly up to `1.5` on 2560×1440 / 3440×1440 ultrawides.
+ */
+export function useTableScale(): number {
+  const [scale, setScale] = useState<number>(pickTableScale);
+
+  useEffect(() => {
+    let raf = 0;
+    const onResize = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setScale(pickTableScale()));
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  return scale;
+}

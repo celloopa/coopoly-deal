@@ -17,6 +17,7 @@ interface Props {
   color: PropertyColor;
   compact?: boolean;
   cardWidth?: number;
+  tableScale?: number;
   complete?: boolean;
   consolidated?: boolean;
   unfolded?: boolean;
@@ -80,6 +81,7 @@ export function CardGroup({
   color,
   compact,
   cardWidth,
+  tableScale = 1,
   complete,
   consolidated,
   unfolded,
@@ -108,13 +110,16 @@ export function CardGroup({
     </div>
   ));
 
+  const accent = PROPERTY_COLOR_HEX[color];
   if (!complete) {
     if (unfolded) {
       return (
         <div
           role="group"
           aria-label={title}
-          className="flex flex-wrap gap-2 [--property-name-wrap:normal] [--property-name-case:none]"
+          className={`flex flex-wrap [--property-name-wrap:normal] [--property-name-case:none] ${
+            cards.length > 1 ? "gap-1.5" : "gap-2"
+          }`}
         >
           {visibleCards}
         </div>
@@ -145,7 +150,6 @@ export function CardGroup({
     );
   }
 
-  const accent = PROPERTY_COLOR_HEX[color];
   const lightBand =
     color === PropertyColor.LightBlue || color === PropertyColor.Yellow;
   const bandInk = lightBand ? "#16140e" : "#ffffff";
@@ -153,6 +157,7 @@ export function CardGroup({
     borderColor: `color-mix(in srgb, ${accent} 72%, rgba(255,255,255,0.22))`,
     background: `color-mix(in srgb, ${accent} 16%, var(--surface-inset))`,
   };
+  const chipSize = (px: number) => Math.round(px * (1 + (tableScale - 1) / 2));
   const header = (
     <span
       className="flex items-center justify-between gap-2 px-2 py-1 text-xs font-bold"
@@ -162,8 +167,8 @@ export function CardGroup({
         boxShadow: "inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.2)",
       }}
     >
-      <Check size={14} strokeWidth={2.75} />
-      <strong className="text-sm font-extrabold tabular-nums">${rent}M</strong>
+      <Check size={chipSize(14)} strokeWidth={2.75} />
+      <strong className="text-sm font-extrabold tabular-nums" style={tableScale > 1 ? { fontSize: chipSize(14) } : undefined}>${rent}M</strong>
     </span>
   );
   if (unfolded) {
@@ -210,8 +215,13 @@ export function CardGroup({
                 <span
                   key={card.id}
                   className="flex min-w-8 flex-1 flex-col items-center gap-1 py-1 text-xs font-bold"
+                  style={tableScale > 1 ? {
+                    minWidth: chipSize(32),
+                    paddingBlock: chipSize(4),
+                    fontSize: chipSize(12),
+                  } : undefined}
                 >
-                  <Icon size={13} />
+                  <Icon size={chipSize(13)} />
                   {card.value}M
                 </span>
               );

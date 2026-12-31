@@ -1,6 +1,7 @@
 // GameTableDesktop — around-the-table layout for ≥1024px viewports.
 // Scroll opponent columns independently of the history and hand.
 
+import { useTableScale } from "../../../hooks/useLayout";
 import { CardPreview } from "./BankGroup";
 import { OpponentTables, OpponentView } from "./OpponentTables";
 import { useEffect, useRef } from "react";
@@ -93,7 +94,10 @@ export function GameTableDesktop({
     setToast,
   } = useGameTableState(gameState, playerId);
 
-  const bottom = me ? 148 : 80;
+  const tableScale = useTableScale();
+  const bottom = me ? Math.round(148 * tableScale) : 80;
+  const pileWidth = Math.round(34 * tableScale);
+  const pileHeight = Math.round(51 * tableScale);
   useEffect(() => {
     function magnify(event: KeyboardEvent) {
       if (event.key !== "Alt" || event.repeat) return;
@@ -116,11 +120,11 @@ export function GameTableDesktop({
     };
   }, []);
   const piles = <>
-    <CardStack depth={3} width={34} height={51} faceDown />
+    <CardStack depth={3} width={pileWidth} height={pileHeight} faceDown />
     <span className="flex w-full justify-center gap-0.5 text-[10px] leading-3 tabular-nums text-(--ink-muted)"><span className="truncate" title={t.game.deck}>{t.game.deck}</span>{deckCount}</span>
     <CardPreview owner={t.game.table} cards={[...(gameState.discardPile ?? [])].reverse()}
       label={t.game.discardPile} heading={t.game.discardPile}>
-      <CardStack depth={discardCount ? 2 : 1} width={34} height={51}>
+      <CardStack depth={discardCount ? 2 : 1} width={pileWidth} height={pileHeight}>
         {topDiscard && <DiscardToken card={topDiscard} />}
       </CardStack>
     </CardPreview>
@@ -164,22 +168,31 @@ export function GameTableDesktop({
         {!me && <div className="flex h-20 shrink-0 items-center justify-center gap-4">{piles}</div>}
         {me && (
           <div data-platter data-deal-player={me.id} className="deal-dashboard" style={{ height: bottom }}>
-            <div className="deal-piles">{piles}</div>
-            <YourTableGrid
-              me={me}
-              settings={gameState.settings}
-              isMyTurn={isMyTurn}
-              draggingCard={draggingCard}
-              onPlayToBank={onPlayToBank}
-              onPlayToProperty={onPlayToProperty}
-              onPlayAction={onPlayAction}
-              onRainbowDrop={onRainbowDrop}
-              onWildcardClick={onWildcardClick}
-              onRearrangeProperty={onRearrangeProperty}
-              setDraggingCard={setDraggingCard}
-              setToast={setToast}
-              bottomBar={bottomBar}
-            />
+            <div
+              className="deal-dashboard-grid"
+              style={{
+                gridTemplateColumns: `${Math.round(52 * tableScale)}px minmax(0, 1fr)`,
+                maxWidth: tableScale > 1 ? 2160 : undefined,
+              }}
+            >
+              <div className="deal-piles">{piles}</div>
+              <YourTableGrid
+                tableScale={tableScale}
+                me={me}
+                settings={gameState.settings}
+                isMyTurn={isMyTurn}
+                draggingCard={draggingCard}
+                onPlayToBank={onPlayToBank}
+                onPlayToProperty={onPlayToProperty}
+                onPlayAction={onPlayAction}
+                onRainbowDrop={onRainbowDrop}
+                onWildcardClick={onWildcardClick}
+                onRearrangeProperty={onRearrangeProperty}
+                setDraggingCard={setDraggingCard}
+                setToast={setToast}
+                bottomBar={bottomBar}
+              />
+            </div>
           </div>
         )}
       </div>
@@ -196,6 +209,7 @@ export function GameTableDesktop({
 // ────────────────────────────────────────────────────────────────────
 
 interface YourTableGridProps {
+  tableScale: number;
   me: ClientPlayer;
   settings: ClientGameState["settings"];
   isMyTurn: boolean;
@@ -216,6 +230,7 @@ interface YourTableGridProps {
 }
 
 function YourTableGrid({
+  tableScale,
   me,
   settings,
   isMyTurn,
@@ -262,7 +277,7 @@ function YourTableGrid({
           display: "flex",
           alignItems: "center",
           padding: "0 2px",
-          height: 138,
+          height: Math.round(138 * tableScale),
         }}
         className="scrollbar-hide"
       >

@@ -1,3 +1,4 @@
+import { useTableScale } from "../../hooks/useLayout";
 import { TurnClock } from "./TurnClock";
 import { MovesLeft } from "./MovesLeft";
 import type { ClientGameState, Card, PropertyColor } from "../../types/game";
@@ -57,6 +58,10 @@ export function PlayerTurnBar({
   peekResetSignal = null,
 }: PlayerTurnBarProps) {
   const { t } = useI18n();
+  const tableScale = useTableScale();
+  const railScale = hideRedundantChrome ? tableScale : 1;
+  const textScale = 1 + (railScale - 1) * 0.7;
+  const buttonPadding = `${Math.round(6 * railScale)}px ${Math.round(2 * railScale)}px`;
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
 
   const me = gameState.players.find((p) => p.id === playerId);
@@ -72,7 +77,9 @@ export function PlayerTurnBar({
   if (!me) return null;
 
   return (
-    <div className={hideRedundantChrome ? "relative flex h-[138px] overflow-visible flex-row-reverse items-center" : "z-10 deal-surface-tray flex flex-col shrink-0 relative"}>
+    <div
+      style={hideRedundantChrome ? { height: Math.round(138 * railScale) } : undefined}
+      className={hideRedundantChrome ? "relative flex overflow-visible flex-row-reverse items-center" : "z-10 deal-surface-tray flex flex-col shrink-0 relative"}>
       {/* Player indicators */}
       {!hideRedundantChrome && (
       <div className="absolute left-1/2 -translate-x-1/2 -top-3 z-20">
@@ -127,9 +134,15 @@ export function PlayerTurnBar({
       )}
 
       {/* Combined turn info bar with deck/discard */}
-      <div className={hideRedundantChrome ? "ml-1.5 flex h-[136px] w-[122px] shrink-0 flex-col items-center justify-between gap-1 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-2 py-1.5" : "flex items-center justify-between px-3 py-1.5 shrink-0 mt-1"}>
+      <div
+        style={hideRedundantChrome ? {
+          height: Math.round(136 * railScale),
+          width: Math.round(122 * railScale),
+          padding: railScale > 1 ? `${6 * railScale}px ${8 * railScale}px` : undefined,
+        } : undefined}
+        className={hideRedundantChrome ? "ml-1.5 flex shrink-0 flex-col items-center justify-between gap-1 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-2 py-1.5" : "flex items-center justify-between px-3 py-1.5 shrink-0 mt-1"}>
         {hideRedundantChrome && (
-          <div className="flex w-full flex-col items-center justify-center gap-0.5">
+          <div style={textScale > 1 ? { zoom: textScale } : undefined} className="flex w-full flex-col items-center justify-center gap-0.5">
             <strong className="max-w-full truncate text-sm leading-4 font-bold tracking-tight text-[var(--ink-primary)] [font-family:var(--font-display)]">
               {me.name}
             </strong>
@@ -168,7 +181,7 @@ export function PlayerTurnBar({
         )}
 
         {/* Turn info - center */}
-        <div className={hideRedundantChrome ? "w-full text-center [&>div.inline-flex]:p-1 [&_p]:text-[10px] [&_p]:leading-3 [&_p>span]:hidden" : "flex-1 text-center"}>
+        <div style={textScale > 1 ? { zoom: textScale } : undefined} className={hideRedundantChrome ? "w-full text-center [&>div.inline-flex]:p-1 [&_p]:text-[10px] [&_p]:leading-3 [&_p>span]:hidden" : "flex-1 text-center"}>
           {needsDiscard && gameState.settings.maxHandSize !== 999 ? (
             <div className="inline-flex bg-red-500/20 border border-red-500/50 rounded px-2 py-1 shadow-lg backdrop-blur-sm animate-pulse">
               <p className="text-red-200 text-xs font-semibold text-center flex items-center gap-1">
@@ -204,9 +217,9 @@ export function PlayerTurnBar({
             style={
               needsDiscard
                 ? {
-                    padding: hideRedundantChrome ? "6px 2px" : "8px 14px",
+                    padding: hideRedundantChrome ? buttonPadding : "8px 14px",
                     fontFamily: "var(--font-display)",
-                    fontSize: hideRedundantChrome ? 11 : 12,
+                    fontSize: hideRedundantChrome ? Math.round(11 * textScale) : 12,
                     fontWeight: 700,
                     letterSpacing: "0.12em",
                     textTransform: "uppercase",
@@ -214,9 +227,9 @@ export function PlayerTurnBar({
                     background: "rgba(255,255,255,0.06)",
                   }
                 : {
-                    padding: hideRedundantChrome ? "6px 2px" : "9px 18px",
+                    padding: hideRedundantChrome ? buttonPadding : "9px 18px",
                     fontFamily: "var(--font-display)",
-                    fontSize: hideRedundantChrome ? 11 : 12,
+                    fontSize: hideRedundantChrome ? Math.round(11 * textScale) : 12,
                     fontWeight: 700,
                     letterSpacing: "0.12em",
                     textTransform: "uppercase",

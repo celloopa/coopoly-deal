@@ -1,5 +1,6 @@
 import { useRef, useCallback, useState, type CSSProperties } from "react";
 import { Building2, Check, Hotel, House, Sparkles } from "lucide-react";
+import { useTableScale } from "../../hooks/useLayout";
 import { useI18n } from "../../i18n";
 import { CardPreview } from "./layout/BankGroup";
 import {
@@ -66,6 +67,9 @@ export function PropertySetDisplay({
 }: PropertySetDisplayProps) {
 
   const { t } = useI18n();
+  const tableScale = useTableScale();
+  const scale = isYou && !compact ? tableScale : 1;
+  const scaled = (px: number) => Math.round(px * scale);
   const complete = isSetComplete(set);
   const loose = !complete;
   const chip = isYou && complete;
@@ -77,8 +81,8 @@ export function PropertySetDisplay({
   const tallPlayerStack = isYou && loose && allCards.length >= 3;
   const cardW = isYou
     ? tallPlayerStack
-      ? compact ? 52 : 56
-      : compact ? 58 : 64
+      ? compact ? 52 : scaled(56)
+      : compact ? 58 : scaled(64)
     : loose ? Math.min(90, Math.max(76, cardWidth)) : cardWidth;
   // Two title lines plus vertical padding and the banner border.
   const overlap = compact
@@ -88,8 +92,8 @@ export function PropertySetDisplay({
   // Leave 18px for the badge; tall 3+ stacks switch buried titles to 1 line so every name fits cleanly.
   const stackStep = isYou
     ? tallPlayerStack
-      ? compact ? 17 : 18
-      : compact ? 19 : 20
+      ? compact ? 17 : scaled(18)
+      : compact ? 19 : scaled(20)
     : compact ? 26 : 29;
   const rent = calculateRent(set);
   const needed = SET_SIZE[set.color] ?? 3;
@@ -296,18 +300,18 @@ export function PropertySetDisplay({
             padding: chip ? "0 6px" : loose ? 0 : "2px 8px",
             width: chip ? "100%" : undefined,
             justifyContent: chip ? "space-between" : undefined,
-            height: isYou ? 18 : loose ? 20 : undefined,
+            height: isYou ? scaled(18) : loose ? 20 : undefined,
             borderRadius: chip ? "6px 6px 0 0" : 999,
             background: loose ? "transparent" : bandHex,
             color: loose ? "#e1eee7" : bandFg,
             fontFamily: "var(--font-mono)",
-            fontSize: isYou ? 10 : loose ? 12 : 9.5,
+            fontSize: isYou ? scaled(10) : loose ? 12 : 9.5,
             fontWeight: 700,
             letterSpacing: isYou ? 0 : "0.06em",
             boxShadow: loose ? "none" : "inset 0 1px 0 rgba(255,255,255,0.2)",
           }}
         >
-          {chip ? <Check size={13} strokeWidth={3} /> : <span
+          {chip ? <Check size={scaled(13)} strokeWidth={3} /> : <span
             style={{
               width: 7,
               height: 7,
@@ -334,7 +338,9 @@ export function PropertySetDisplay({
           borderRadius: "0 0 6px 6px",
         } : loose ? {
           "--stack-step": `${stackStep}px`,
-          ...(tallPlayerStack ? { "--property-name-wrap": "nowrap" } : {}),
+          ...(tallPlayerStack
+            ? { "--property-name-wrap": "nowrap", "--property-name-overflow": "ellipsis" }
+            : {}),
         } as CSSProperties : {
           position: "relative",
           width: cardW,
@@ -425,8 +431,11 @@ export function PropertySetDisplay({
                 } : undefined}
               >
                 {chip ? (
-                  <span className="flex w-8 flex-col items-center gap-1 py-1 text-xs font-bold text-(--ink-primary)">
-                    <Icon size={14} />
+                  <span
+                    className="flex w-8 flex-col items-center gap-1 py-1 text-xs font-bold text-(--ink-primary)"
+                    style={scale > 1 ? { width: scaled(32), fontSize: scaled(12), paddingBlock: scaled(4) } : undefined}
+                  >
+                    <Icon size={scaled(14)} />
                     {card.value}M
                   </span>
                 ) : <GameCard

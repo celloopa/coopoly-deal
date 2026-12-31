@@ -275,7 +275,7 @@
 }
 /* Lift static children above the noise + vignette pseudos without overriding
    z-index of layout shells or modals. */
-.felt-surface > *:not(.fixed):not(.absolute) {
+.felt-surface > *:not(.fixed, .absolute, .deal-turn-glow, .deal-feedback) {
   position: relative;
   z-index: 2;
 }
@@ -685,18 +685,23 @@ dialog[open] {
 
 /* Desktop player dashboard anchored cleanly in flex/grid flow (no overlap hacks) */
 .deal-dashboard {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  align-items: center;
   padding: 4px 8px;
   overflow: visible;
-  gap: 6px;
   background: var(--surface-tray);
   border-top: 1px solid var(--surface-hairline);
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
+}
+
+.deal-dashboard-grid {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  width: 100%;
+  margin-inline: auto;
 }
 
 .deal-piles {

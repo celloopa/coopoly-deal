@@ -83,7 +83,7 @@ export type SoundEffect =
   | "cardPlay"
   | "cardDraw"
   | "cardSlide"
-  | "turnStart"
+  | "yourTurn"
   | "actionPlayed"
   | "actionComplete"
   | "justSayNo"
@@ -99,6 +99,9 @@ export type SoundEffect =
   | "near"
   | "birthday"
   | "blocked"
+  | "diceRoll"
+  | "rollWin"
+  | "rollTie"
   | "tick";
 
 export type SoundEvent = SoundEffect;
@@ -153,6 +156,14 @@ function tableSounds(type: "sine" | "triangle" | "square" | "sawtooth", root: nu
     })),
   });
   return {
+    diceRoll: {
+      sequence: [0.85, 1.15, 0.95, 1.25, 1.05].map((ratio, i) => ({
+        delay: [0, 85, 190, 320, 480][i]!,
+        player: tone({ type, freqStart: root * ratio, decay: 0.045, gain }),
+      })),
+    },
+    rollWin: notes([1, 1.25, 1.5], 85, gain),
+    rollTie: notes([0.9, 0.95], 110, gain),
     near: notes([.5, .5625], 145, gain * .55),
     birthday: notes([1, 1.25, 1.5, 2], 72, gain),
     blocked: tone({ type, freqStart: root * .75, freqEnd: root * .25, decay: Math.min(.18, decay + .06), gain }),
@@ -176,7 +187,7 @@ const classic: Record<SoundEffect, SoundDef> = {
       { player: tone({ freqStart: 500, decay: 0.06, gain: 0.08, type: "sawtooth" }), delay: 40 },
     ],
   },
-  turnStart: chime([523, 659, 784], 0.12, 0.25),
+  yourTurn: chime([523, 784], 0.12, 0.32, 0.28),
   actionPlayed: {
     sequence: [
       { player: tone({ freqStart: 440, decay: 0.15, gain: 0.2, type: "square" }), delay: 0 },
@@ -232,7 +243,7 @@ const soft: Record<SoundEffect, SoundDef> = {
   cardPlay: tone({ freqStart: 660, freqEnd: 880, decay: 0.18, gain: 0.18 }),
   cardDraw: tone({ freqStart: 523, freqEnd: 659, decay: 0.22, gain: 0.18 }),
   cardSlide: tone({ freqStart: 440, decay: 0.14, gain: 0.14 }),
-  turnStart: chime([392, 523, 659], 0.16, 0.22, 0.3),
+  yourTurn: chime([392, 587], 0.15, 0.28, 0.36),
   actionPlayed: chime([440, 554], 0.12, 0.22, 0.25),
   justSayNo: tone({ freqStart: 392, freqEnd: 220, decay: 0.4, gain: 0.22 }),
   payment: chime([330, 415, 523], 0.1, 0.18, 0.25),
@@ -255,12 +266,7 @@ const arcade: Record<SoundEffect, SoundDef> = {
   cardPlay: tone({ freqStart: 1000, freqEnd: 1200, decay: 0.06, gain: 0.18, type: "square" }),
   cardDraw: tone({ freqStart: 800, freqEnd: 1100, decay: 0.06, gain: 0.18, type: "square" }),
   cardSlide: tone({ freqStart: 600, freqEnd: 400, decay: 0.05, gain: 0.16, type: "sawtooth" }),
-  turnStart: {
-    sequence: [
-      { player: tone({ freqStart: 660, freqEnd: 880, decay: 0.08, gain: 0.22, type: "square" }), delay: 0 },
-      { player: tone({ freqStart: 880, freqEnd: 1320, decay: 0.1, gain: 0.22, type: "square" }), delay: 80 },
-    ],
-  },
+  yourTurn: chime([660, 990], 0.09, 0.29, 0.18),
   actionPlayed: {
     sequence: [
       { player: tone({ freqStart: 440, decay: 0.08, gain: 0.22, type: "sawtooth" }), delay: 0 },
@@ -329,7 +335,7 @@ const chiptune: Record<SoundEffect, SoundDef> = {
   cardPlay: tone({ freqStart: 880, freqEnd: 660, decay: 0.05, gain: 0.16, type: "square" }),
   cardDraw: tone({ freqStart: 440, freqEnd: 880, decay: 0.06, gain: 0.16, type: "square" }),
   cardSlide: tone({ freqStart: 220, freqEnd: 110, decay: 0.05, gain: 0.14, type: "triangle" }),
-  turnStart: chime([523, 784, 1047], 0.06, 0.2, 0.05),
+  yourTurn: chime([523, 1047], 0.09, 0.26, 0.14),
   actionPlayed: {
     sequence: [
       { player: tone({ freqStart: 1047, decay: 0.04, gain: 0.2, type: "square" }), delay: 0 },
@@ -376,7 +382,7 @@ const bell: Record<SoundEffect, SoundDef> = {
   cardPlay: tone({ freqStart: 1320, decay: 0.6, gain: 0.16 }),
   cardDraw: tone({ freqStart: 880, decay: 0.5, gain: 0.16 }),
   cardSlide: tone({ freqStart: 660, decay: 0.4, gain: 0.12 }),
-  turnStart: chime([523, 784, 1175], 0.18, 0.22, 0.5),
+  yourTurn: chime([784, 1175], 0.16, 0.27, 0.5),
   actionPlayed: chime([880, 1175], 0.14, 0.22, 0.5),
   justSayNo: tone({ freqStart: 392, freqEnd: 196, decay: 0.7, gain: 0.18 }),
   payment: chime([523, 784, 1047], 0.14, 0.2, 0.5),
@@ -399,7 +405,7 @@ const synthwave: Record<SoundEffect, SoundDef> = {
   cardPlay: tone({ freqStart: 880, freqEnd: 660, decay: 0.18, gain: 0.18, type: "sawtooth" }),
   cardDraw: tone({ freqStart: 440, freqEnd: 880, decay: 0.18, gain: 0.18, type: "sawtooth" }),
   cardSlide: tone({ freqStart: 330, freqEnd: 220, decay: 0.14, gain: 0.16, type: "sawtooth" }),
-  turnStart: chime([392, 587, 784], 0.14, 0.22, 0.3),
+  yourTurn: chime([392, 784], 0.14, 0.3, 0.34),
   actionPlayed: {
     sequence: [
       { player: tone({ freqStart: 440, decay: 0.18, gain: 0.22, type: "sawtooth" }), delay: 0 },
@@ -433,7 +439,7 @@ const pulse: Record<SoundEffect, SoundDef> = {
   cardPlay: tone({ freqStart: 1568, decay: 0.05, gain: 0.1 }),
   cardDraw: tone({ freqStart: 1175, decay: 0.05, gain: 0.1 }),
   cardSlide: tone({ freqStart: 880, decay: 0.04, gain: 0.08 }),
-  turnStart: chime([1175, 1568], 0.08, 0.12, 0.1),
+  yourTurn: chime([880, 1319], 0.1, 0.25, 0.2),
   actionPlayed: chime([1568, 2093], 0.08, 0.14, 0.08),
   justSayNo: chime([523, 392], 0.1, 0.14, 0.12),
   payment: chime([1047, 1568], 0.06, 0.12, 0.08),
@@ -456,7 +462,7 @@ const hum: Record<SoundEffect, SoundDef> = {
   cardPlay: tone({ freqStart: 220, decay: 0.4, gain: 0.16, type: "triangle" }),
   cardDraw: tone({ freqStart: 175, decay: 0.45, gain: 0.16, type: "triangle" }),
   cardSlide: tone({ freqStart: 147, decay: 0.35, gain: 0.14, type: "triangle" }),
-  turnStart: chime([196, 247, 294], 0.18, 0.2, 0.4),
+  yourTurn: chime([440, 659], 0.14, 0.32, 0.4),
   actionPlayed: chime([220, 277], 0.16, 0.2, 0.4),
   justSayNo: tone({ freqStart: 196, freqEnd: 98, decay: 0.7, gain: 0.2, type: "triangle" }),
   payment: chime([165, 196, 247], 0.16, 0.2, 0.4),
@@ -479,7 +485,7 @@ const crispy: Record<SoundEffect, SoundDef> = {
   cardPlay: tone({ freqStart: 2637, freqEnd: 1568, decay: 0.04, gain: 0.14, type: "square" }),
   cardDraw: tone({ freqStart: 1568, freqEnd: 2637, decay: 0.05, gain: 0.14, type: "square" }),
   cardSlide: tone({ freqStart: 1175, decay: 0.04, gain: 0.12, type: "triangle" }),
-  turnStart: chime([1568, 2093, 2637], 0.06, 0.2, 0.08),
+  yourTurn: chime([1047, 1568], 0.09, 0.24, 0.16),
   actionPlayed: {
     sequence: [
       { player: tone({ freqStart: 2093, decay: 0.04, gain: 0.18, type: "square" }), delay: 0 },
@@ -537,8 +543,10 @@ export function useSoundManager() {
   const soundTheme = useSoundSettings((s) => s.soundTheme);
 
   const trigger = useCallback(
-    (effect: SoundEffect) => {
-      if (!sfxEnabled) return;
+    (effect: SoundEffect | "turnStart") => {
+      // App's TURN_STARTED also handles the toast and haptic. Only the
+      // table snapshot drives audio, including games that start on our turn.
+      if (!sfxEnabled || effect === "turnStart") return;
       try {
         const set = THEMES[soundTheme] ?? THEMES.classic;
         play(set[effect]);
