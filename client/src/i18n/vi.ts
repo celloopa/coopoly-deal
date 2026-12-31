@@ -59,6 +59,7 @@ export const vi: Translations = {
   },
   game: {
     yourTurn: "Lượt của bạn",
+    movesRemaining: "Còn {n} {moves}",
     cardsPlayed: "lá đã đánh",
     endTurn: "Kết thúc lượt",
     resign: "Đầu hàng",

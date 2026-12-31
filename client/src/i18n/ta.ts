@@ -59,6 +59,7 @@ export const ta: Translations = {
   },
   game: {
     yourTurn: "உங்கள் முறை",
+    movesRemaining: "மீதம்: {n} {moves}",
     cardsPlayed: "கார்டுகள் விளையாடப்பட்டன",
     endTurn: "முறையை முடி",
     resign: "விலகு",

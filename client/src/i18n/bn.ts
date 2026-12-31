@@ -59,6 +59,7 @@ export const bn: Translations = {
   },
   game: {
     yourTurn: "আপনার পালা",
+    movesRemaining: "বাকি: {n} {moves}",
     cardsPlayed: "কার্ড খেলা হয়েছে",
     endTurn: "পালা শেষ করুন",
     resign: "হার মানুন",

@@ -59,6 +59,7 @@ export const ar: Translations = {
   },
   game: {
     yourTurn: "دورك",
+    movesRemaining: "المتبقي: {n} {moves}",
     cardsPlayed: "بطاقات لُعبت",
     endTurn: "إنهاء الدور",
     resign: "الانسحاب",

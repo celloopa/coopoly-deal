@@ -59,6 +59,7 @@ export const te: Translations = {
   },
   game: {
     yourTurn: "మీ వంతు",
+    movesRemaining: "మిగిలినవి: {n} {moves}",
     cardsPlayed: "కార్డులు ఆడారు",
     endTurn: "వంతు ముగించు",
     resign: "ఓటమి అంగీకరించు",

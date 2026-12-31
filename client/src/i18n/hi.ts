@@ -61,6 +61,7 @@ export const hi: Translations = {
   },
   game: {
     yourTurn: "आपकी बारी",
+    movesRemaining: "{n} {moves} बाकी",
     cardsPlayed: "कार्ड खेले",
     endTurn: "बारी खत्म करें",
     resign: "हार मानें",

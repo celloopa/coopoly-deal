@@ -320,6 +320,7 @@ export class GameEngine {
       throw new Error(`Need at least ${MIN_PLAYERS} players`);
     }
 
+    state.lastCompletedAction = undefined;
     state.turnHistory = [];
     state.deck = shuffleDeck(createDeck());
     state.phase = GamePhase.Playing;
@@ -335,6 +336,7 @@ export class GameEngine {
   }
 
   rematchGame(state: GameState): void {
+    state.lastCompletedAction = undefined;
     state.turnHistory = [];
     state.deck = shuffleDeck(createDeck());
     state.discardPile = [];
@@ -365,6 +367,7 @@ export class GameEngine {
 
   returnToLobby(state: GameState): void {
     state.phase = GamePhase.Waiting;
+    state.lastCompletedAction = undefined;
     state.turnHistory = [];
     state.openingRolls = [];
     state.deck = [];
@@ -1491,6 +1494,11 @@ export class GameEngine {
     );
 
     if (allResponded) {
+      // Survives auto-advance, including actions settled in a single update.
+      state.lastCompletedAction = {
+        sourcePlayerId: action.sourcePlayerId,
+        sequence: (state.lastCompletedAction?.sequence ?? 0) + 1,
+      };
       turn.pendingAction = null;
       // Only change phase if there's no pending wildcard assignment
       if (!turn.pendingWildcardAssignment) {

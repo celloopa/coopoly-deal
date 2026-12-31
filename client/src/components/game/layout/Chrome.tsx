@@ -443,13 +443,13 @@ export function PlayerCrest({
 }
 
 // ────────────────────────────────────────────────────────────────────
-// TurnPill — "Your Turn / 0/3 cards played" or "Waiting" indicator.
+// TurnPill — "Your Turn / 3 moves left" or "Waiting" indicator.
 // ────────────────────────────────────────────────────────────────────
 
 interface TurnPillProps {
   status?: "your" | "waiting";
   label: string;
-  sub?: string;
+  sub?: ReactNode;
 }
 
 export function TurnPill({ status = "your", label, sub }: TurnPillProps) {

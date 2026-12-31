@@ -60,6 +60,7 @@ export const ur: Translations = {
   },
   game: {
     yourTurn: "آپ کی باری",
+    movesRemaining: "باقی: {n} {moves}",
     cardsPlayed: "کارڈ کھیلے",
     endTurn: "باری ختم کریں",
     resign: "ہار مانیں",

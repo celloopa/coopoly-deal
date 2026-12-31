@@ -85,6 +85,7 @@ export type SoundEffect =
   | "cardSlide"
   | "turnStart"
   | "actionPlayed"
+  | "actionComplete"
   | "justSayNo"
   | "payment"
   | "setComplete"
@@ -178,6 +179,7 @@ const classic: Record<SoundEffect, SoundDef> = {
     ],
   },
   payment: chime([330, 415, 523], 0.08, 0.2),
+  actionComplete: chime([880, 1320], 0.09, 0.2, 0.16),
   setComplete: chime([523, 659, 784, 1047], 0.1, 0.3),
   gameWin: chime([523, 659, 784, 1047, 1319], 0.15, 0.35),
   gameLose: {
@@ -222,6 +224,7 @@ const soft: Record<SoundEffect, SoundDef> = {
   actionPlayed: chime([440, 554], 0.12, 0.22, 0.25),
   justSayNo: tone({ freqStart: 392, freqEnd: 220, decay: 0.4, gain: 0.22 }),
   payment: chime([330, 415, 523], 0.1, 0.18, 0.25),
+  actionComplete: chime([587, 880], 0.09, 0.2, 0.16),
   setComplete: chime([523, 659, 784, 1047], 0.13, 0.26, 0.3),
   gameWin: chime([523, 659, 784, 1047, 1319, 1568], 0.18, 0.3, 0.4),
   gameLose: tone({ freqStart: 350, freqEnd: 175, decay: 0.8, gain: 0.18 }),
@@ -260,6 +263,7 @@ const arcade: Record<SoundEffect, SoundDef> = {
     ],
   },
   payment: chime([440, 660, 880], 0.06, 0.22, 0.12),
+  actionComplete: chime([988, 1480], 0.09, 0.2, 0.16),
   setComplete: {
     sequence: [
       { player: tone({ freqStart: 523, decay: 0.08, gain: 0.26, type: "square" }), delay: 0 },
@@ -326,6 +330,7 @@ const chiptune: Record<SoundEffect, SoundDef> = {
     ],
   },
   payment: chime([523, 784, 1047], 0.05, 0.18, 0.06),
+  actionComplete: chime([1175, 1760], 0.09, 0.2, 0.16),
   setComplete: chime([523, 659, 784, 1047, 1319], 0.06, 0.22, 0.06),
   gameWin: chime([523, 659, 784, 1047, 1319, 1568, 2093], 0.08, 0.24, 0.06),
   gameLose: chime([330, 277, 220, 165], 0.15, 0.2, 0.18),
@@ -360,6 +365,7 @@ const bell: Record<SoundEffect, SoundDef> = {
   actionPlayed: chime([880, 1175], 0.14, 0.22, 0.5),
   justSayNo: tone({ freqStart: 392, freqEnd: 196, decay: 0.7, gain: 0.18 }),
   payment: chime([523, 784, 1047], 0.14, 0.2, 0.5),
+  actionComplete: chime([784, 1175], 0.09, 0.2, 0.16),
   setComplete: chime([523, 784, 1047, 1568], 0.16, 0.24, 0.55),
   gameWin: chime([523, 659, 784, 1047, 1319, 1568, 2093], 0.16, 0.26, 0.6),
   gameLose: tone({ freqStart: 392, freqEnd: 131, decay: 1.5, gain: 0.16 }),
@@ -386,6 +392,7 @@ const synthwave: Record<SoundEffect, SoundDef> = {
   },
   justSayNo: tone({ freqStart: 220, freqEnd: 110, decay: 0.5, gain: 0.22, type: "sawtooth" }),
   payment: chime([330, 415, 523], 0.12, 0.2, 0.3),
+  actionComplete: chime([659, 988], 0.09, 0.2, 0.16),
   setComplete: chime([523, 659, 784, 1047], 0.14, 0.24, 0.35),
   gameWin: chime([392, 523, 659, 784, 1047, 1319], 0.18, 0.28, 0.4),
   gameLose: {
@@ -413,6 +420,7 @@ const pulse: Record<SoundEffect, SoundDef> = {
   actionPlayed: chime([1568, 2093], 0.08, 0.14, 0.08),
   justSayNo: chime([523, 392], 0.1, 0.14, 0.12),
   payment: chime([1047, 1568], 0.06, 0.12, 0.08),
+  actionComplete: chime([1320, 1980], 0.09, 0.2, 0.16),
   setComplete: chime([1175, 1568, 2093], 0.07, 0.14, 0.1),
   gameWin: chime([1047, 1568, 2093, 2637], 0.08, 0.16, 0.12),
   gameLose: chime([523, 392, 262], 0.18, 0.14, 0.18),
@@ -434,6 +442,7 @@ const hum: Record<SoundEffect, SoundDef> = {
   actionPlayed: chime([220, 277], 0.16, 0.2, 0.4),
   justSayNo: tone({ freqStart: 196, freqEnd: 98, decay: 0.7, gain: 0.2, type: "triangle" }),
   payment: chime([165, 196, 247], 0.16, 0.2, 0.4),
+  actionComplete: chime([392, 587], 0.09, 0.2, 0.16),
   setComplete: chime([196, 247, 294, 392], 0.18, 0.22, 0.45),
   gameWin: chime([196, 247, 294, 392, 494], 0.22, 0.24, 0.5),
   gameLose: tone({ freqStart: 165, freqEnd: 65, decay: 1.4, gain: 0.18, type: "triangle" }),
@@ -461,6 +470,7 @@ const crispy: Record<SoundEffect, SoundDef> = {
   },
   justSayNo: chime([1175, 880], 0.08, 0.2, 0.14),
   payment: chime([1568, 2093, 2637], 0.05, 0.18, 0.06),
+  actionComplete: chime([1568, 2349], 0.09, 0.2, 0.16),
   setComplete: chime([1568, 2093, 2637, 3136], 0.06, 0.22, 0.06),
   gameWin: chime([1568, 2093, 2637, 3136, 3951], 0.08, 0.22, 0.08),
   gameLose: chime([1175, 880, 660, 440], 0.12, 0.18, 0.16),

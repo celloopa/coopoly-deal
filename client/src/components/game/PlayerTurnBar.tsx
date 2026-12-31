@@ -1,3 +1,4 @@
+import { MovesLeft } from "./MovesLeft";
 import type { ClientGameState, Card, PropertyColor } from "../../types/game";
 import { TurnPhase, isPlayerWaitingForAction } from "../../types/game";
 import { CardBack } from "../cards/GameCard";
@@ -181,9 +182,7 @@ export function PlayerTurnBar({
                   </span>
                 )}
               </div>
-              <p className="text-gray-400 text-[10px]">
-                {cardsPlayed}/{gameState.settings.movesPerTurn} {t.game.cardsPlayed}
-              </p>
+              <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
             </div>
           ) : (
             <div>

@@ -221,7 +221,7 @@ export function GameTable({
     gameState.settings.maxHandSize !== 999 &&
     me.hand.length > gameState.settings.maxHandSize;
 
-  const needsDiscard = hasTooManyCards && (cardsPlayed >= 3 || isDiscarding);
+  const needsDiscard = hasTooManyCards && (cardsPlayed >= gameState.settings.movesPerTurn || isDiscarding);
 
   const handleEndTurn = useCallback(() => {
     if (hasTooManyCards) {
@@ -250,7 +250,7 @@ export function GameTable({
         me.hand &&
         me.hand.length - 1 <= gameState.settings.maxHandSize
       ) {
-        if (cardsPlayed >= 3 || isDiscarding) {
+        if (cardsPlayed >= gameState.settings.movesPerTurn || isDiscarding) {
           onEndTurn();
         }
       }

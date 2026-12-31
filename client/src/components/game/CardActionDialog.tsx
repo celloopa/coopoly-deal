@@ -1,3 +1,4 @@
+import { MovesLeft } from "./MovesLeft";
 import { OpponentTables } from "./layout/OpponentTables";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -162,6 +163,7 @@ export function CardActionDialog({
   onPlayToProperty,
   onPlayAction,
 }: CardActionDialogProps) {
+  const movesLeft = Math.max(0, settings.movesPerTurn - cardsPlayed);
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
   const { t } = useI18n();
   console.log("[CardActionDialog] Component rendered", {
@@ -335,7 +337,7 @@ export function CardActionDialog({
       return player.properties.some((s) => s.cards.length > 0);
     }
     if (activeCard.type === CardType.DoubleTheRent) {
-      if (cardsPlayed >= 2) return false;
+      if (movesLeft < 2) return false;
       const rentCards = player.hand?.filter(c => c.type === CardType.RentDual || c.type === CardType.RentWild) || [];
       return rentCards.length > 0;
     }
@@ -398,7 +400,7 @@ export function CardActionDialog({
         }
         
         if (activeCard.type === CardType.RentDual || activeCard.type === CardType.RentWild) {
-           if (dtrCards.length === 0 || cardsPlayed >= 2) {
+           if (dtrCards.length === 0 || movesLeft < 2) {
              proceedWithRentCard(activeCard.id);
              return;
            }
@@ -781,6 +783,9 @@ export function CardActionDialog({
       footer={footerButtons}
       playSound={true}
     >
+      <div className="mb-2 text-center">
+        <MovesLeft limit={settings.movesPerTurn} played={cardsPlayed} />
+      </div>
       {/* Card preview only on the initial "choose" step. Once the
           player has committed to playing the card and is now picking
           a color / target / partner card, the preview is redundant and
@@ -1288,7 +1293,7 @@ export function CardActionDialog({
             <p className="text-gray-300 text-sm">
               {fmt(t.cardActions.rentIntro, {
                 rent: useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase(),
-                n: 3 - cardsPlayed,
+                n: movesLeft,
               })}
             </p>
           </div>
@@ -1396,7 +1401,7 @@ export function CardActionDialog({
               onClick={() => {
                 const totalSelected = (selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length;
                 if (totalSelected === 0) return;
-                if (totalSelected > 3 - cardsPlayed) return;
+                if (totalSelected > movesLeft) return;
                 if (!selectedRentCardId && selectedDtrCardIds.length > 0) return;
 
                 if (selectedRentCardId) {
@@ -1407,12 +1412,12 @@ export function CardActionDialog({
               }}
               disabled={
                 ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) === 0 ||
-                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > 3 - cardsPlayed ||
+                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > movesLeft ||
                 (!selectedRentCardId && selectedDtrCardIds.length > 0)
               }
               className={`flex-1 py-3 font-bold rounded-xl transition-colors ${
                 ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > 0 &&
-                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) <= 3 - cardsPlayed &&
+                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) <= movesLeft &&
                 (selectedRentCardId || selectedDtrCardIds.length === 0)
                   ? "bg-yellow-500 hover:bg-yellow-400 text-black"
                   : "bg-gray-700 text-gray-400 cursor-not-allowed"
@@ -1427,11 +1432,11 @@ export function CardActionDialog({
                 You must select a {useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase()} card to use a multiplier.
               </p>
             )}
-            {((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > 3 - cardsPlayed && (
+            {((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > movesLeft && (
               <p className="text-red-400 text-xs text-center">
                 {fmt(t.cardActions.movesLeft, {
-                  n: 3 - cardsPlayed,
-                  moves: 3 - cardsPlayed === 1 ? t.common.move : t.common.moves,
+                  n: movesLeft,
+                  moves: movesLeft === 1 ? t.common.move : t.common.moves,
                 })}
               </p>
             )}

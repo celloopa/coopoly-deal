@@ -89,6 +89,7 @@ export interface Translations {
   };
   game: {
     yourTurn: string;
+    movesRemaining: string;
     cardsPlayed: string;
     endTurn: string;
     discard: string;

@@ -241,6 +241,7 @@ export type TurnEvent = { actor: string } & (
 );
 
 export interface GameState {
+  lastCompletedAction?: { sourcePlayerId: string; sequence: number };
   openingRolls?: { player: string; value: number }[][];
   turnHistory?: { player: string; events: TurnEvent[] }[];
   id: string;

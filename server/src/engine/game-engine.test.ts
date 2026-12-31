@@ -2347,7 +2347,12 @@ describe("GameEngine", () => {
       givePlayerCard(playerB, makeAction(CardType.JustSayNo, 4));
       engine.respondJustSayNo(state, playerB.id);
       engine.respondAcceptAction(state, playerA.id);
+      expect(state.lastCompletedAction).toBeUndefined();
       engine.respondPayWithCards(state, playerC.id, ["bank_c"]);
+      expect(state.lastCompletedAction).toEqual({
+        sourcePlayerId: playerA.id,
+        sequence: 1,
+      });
 
       expect(state.turnHistory).toHaveLength(2);
       expect(state.turnHistory![0]!.events).toEqual([
@@ -2364,6 +2369,7 @@ describe("GameEngine", () => {
       ]);
       expect(state.turnHistory![1]!.events).toEqual([]);
       engine.rematchGame(state);
+      expect(state.lastCompletedAction).toBeUndefined();
       expect(state.turnHistory).toHaveLength(1);
       expect(state.turnHistory![0]!.events).toEqual([]);
     });

@@ -1,3 +1,4 @@
+import { MovesLeft } from "../MovesLeft";
 import { OpponentView } from "./OpponentTables";
 // GameTableCompact — mobile/tablet layout (<1024px).
 // Mirrors the design's MockupGameMobile: vertical flow.
@@ -285,7 +286,7 @@ export function GameTableCompact({
                 ? `${t.game.yourTurn} · ${timeLeft}s`
                 : t.game.yourTurn
             }
-            sub={`${cardsPlayed}/${gameState.settings.movesPerTurn} ${t.game.cardsPlayed}`}
+            sub={<MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />}
           />
         ) : (
           <TurnPill

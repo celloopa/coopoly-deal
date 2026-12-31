@@ -59,6 +59,7 @@ export const mr: Translations = {
   },
   game: {
     yourTurn: "तुमची पाळी",
+    movesRemaining: "{n} {moves} बाकी",
     cardsPlayed: "कार्ड खेळले",
     endTurn: "पाळी संपवा",
     resign: "माघार घ्या",

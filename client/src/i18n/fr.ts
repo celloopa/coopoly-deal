@@ -59,6 +59,7 @@ export const fr: Translations = {
   },
   game: {
     yourTurn: "À toi",
+    movesRemaining: "{moves} restants : {n}",
     cardsPlayed: "cartes jouées",
     endTurn: "Finir le tour",
     resign: "Abandonner",

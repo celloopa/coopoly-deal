@@ -146,8 +146,21 @@ function AppMain() {
           }
           break;
 
-        case "GAME_STATE_UPDATE":
-          setGameState(msg.payload.state);
+        case "GAME_STATE_UPDATE": {
+          // Read the previous socket update, even if React batched several frames.
+          const previous = useGameStore.getState();
+          const next = msg.payload.state;
+          const done = next.lastCompletedAction;
+          if (
+            done && !previous.isSpectating &&
+            previous.playerId === done.sourcePlayerId &&
+            previous.gameState?.id === next.id &&
+            previous.gameState.startedAt === next.startedAt &&
+            done.sequence > (previous.gameState.lastCompletedAction?.sequence ?? 0)
+          ) {
+            play("actionComplete");
+          }
+          setGameState(next);
           // Spectators live on /spectate/:code and must not be pulled into
           // the player-only /game route.
           if (
@@ -158,6 +171,7 @@ function AppMain() {
             navigate(`/game/${msg.payload.state.id}`, { replace: true });
           }
           break;
+        }
 
         case "GAME_STARTED":
           if (gameState?.id && !isSpectatingNow()) {

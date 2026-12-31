@@ -59,6 +59,7 @@ export const id: Translations = {
   },
   game: {
     yourTurn: "Giliranmu",
+    movesRemaining: "Sisa {n} {moves}",
     cardsPlayed: "kartu dimainkan",
     endTurn: "Akhiri Giliran",
     resign: "Menyerah",

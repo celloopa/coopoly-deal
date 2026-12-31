@@ -59,6 +59,7 @@ export const fil: Translations = {
   },
   game: {
     yourTurn: "Turn Mo",
+    movesRemaining: "Natitira: {n} {moves}",
     cardsPlayed: "kard na nailaro",
     endTurn: "Tapusin ang Turn",
     resign: "Sumuko",

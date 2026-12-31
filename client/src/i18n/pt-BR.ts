@@ -59,6 +59,7 @@ export const ptBR: Translations = {
   },
   game: {
     yourTurn: "Sua vez",
+    movesRemaining: "{moves} restantes: {n}",
     cardsPlayed: "cartas jogadas",
     endTurn: "Encerrar turno",
     resign: "Desistir",
