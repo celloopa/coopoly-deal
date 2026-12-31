@@ -231,7 +231,17 @@ export interface TurnState {
   pausedTimeLeft: number | null; // How much time was left when paused
 }
 
+// Public facts only. Keep card IDs, hands and draw results out of the feed.
+export type TurnEvent = { actor: string } & (
+  | { kind: "rent"; targets: string[]; color: PropertyColor; amount: number }
+  | { kind: "paid" | "bank"; amount: number }
+  | { kind: "property"; color: PropertyColor }
+  | { kind: "play"; card: CardType; targets?: string[]; amount?: number; color?: PropertyColor }
+  | { kind: "no" | "counter" | "accepted" | "blocked" }
+);
+
 export interface GameState {
+  turnHistory?: { player: string; events: TurnEvent[] }[];
   id: string;
   players: Player[];
   deck: Card[];

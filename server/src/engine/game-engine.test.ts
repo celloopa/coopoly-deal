@@ -4,6 +4,7 @@ import { createDeck } from "./deck.ts";
 import {
   type Card,
   type GameState,
+  toClientState,
   type Player,
   CardType,
   GamePhase,
@@ -2327,6 +2328,52 @@ describe("GameEngine", () => {
 
       return { state, engine, playerA, playerB, playerC };
     }
+
+    it("keeps the public charge and each outcome through auto-advance", () => {
+      const { state, engine, playerA, playerB, playerC } = setupMultiTargetRent();
+      state.settings.movesPerTurn = 1;
+      expect(() => engine.respondPayWithCards(state, playerC.id, [])).toThrow();
+      givePlayerCard(playerB, makeAction(CardType.JustSayNo, 4));
+      engine.respondJustSayNo(state, playerB.id);
+      engine.respondAcceptAction(state, playerA.id);
+      engine.respondPayWithCards(state, playerC.id, ["bank_c"]);
+
+      expect(state.turnHistory).toHaveLength(2);
+      expect(state.turnHistory![0]!.events).toEqual([
+        {
+          kind: "rent",
+          actor: playerA.name,
+          targets: [playerB.name, playerC.name],
+          color: PropertyColor.Brown,
+          amount: 1,
+        },
+        { kind: "no", actor: playerB.name },
+        { kind: "blocked", actor: playerB.name },
+        { kind: "paid", actor: playerC.name, amount: 3 },
+      ]);
+      expect(state.turnHistory![1]!.events).toEqual([]);
+      engine.rematchGame(state);
+      expect(state.turnHistory).toHaveLength(1);
+      expect(state.turnHistory![0]!.events).toEqual([]);
+    });
+
+    it("logs a counter separately from the payment on a restored game", () => {
+      const { state, engine, playerA, playerB } = setupMultiTargetRent();
+      delete state.turnHistory;
+      givePlayerCard(playerB, makeAction(CardType.JustSayNo, 4));
+      givePlayerCard(playerA, makeAction(CardType.JustSayNo, 4));
+      engine.respondJustSayNo(state, playerB.id);
+      engine.respondJustSayNo(state, playerA.id);
+      engine.respondPayWithCards(state, playerB.id, ["bank_b"]);
+      expect(toClientState(state, playerB.id).turnHistory).toEqual([{
+        player: playerA.name,
+        events: [
+          { kind: "no", actor: playerB.name },
+          { kind: "counter", actor: playerA.name },
+          { kind: "paid", actor: playerB.name, amount: 3 },
+        ],
+      }]);
+    });
 
     it("JSN chain tracks initiatorTargetId", () => {
       const { state, engine, playerB } = setupMultiTargetRent();

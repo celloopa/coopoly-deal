@@ -1,3 +1,4 @@
+import { TurnSummary } from "./TurnSummary";
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { Card, ClientGameState, PropertyColor } from "../../types/game";
 import {
@@ -111,6 +112,7 @@ export function GameTable({
   const [armedCardId, setArmedCardId] = useState<string | null>(null);
   const { modal, open: openModal, close: closeModal } = useModalParam();
   const showSettings = modal === "settings";
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [showDevTools, setShowDevTools] = useState(false);
   const [shakingCardId, setShakingCardId] = useState<string | null>(null);
   const [wildcardFlipData, setWildcardFlipData] = useState<{
@@ -537,6 +539,7 @@ export function GameTable({
       style={{ overscrollBehavior: "none" }}
     >
       <TopBar
+        summary={<TurnSummary history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
         roomCode={gameState.id}
         compact={layoutMode === "compact"}
         useSocialistTheme={!!useSocialistTheme}
@@ -641,6 +644,7 @@ export function GameTable({
       {/* Pending action prompt */}
       {pendingAction && me && (
         <ActionPrompt
+          summary={<TurnSummary inline history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
           action={pendingAction}
           playerId={playerId}
           players={gameState.players}

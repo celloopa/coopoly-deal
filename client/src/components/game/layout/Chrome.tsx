@@ -47,6 +47,7 @@ export function IconButton({ children, onClick, title }: IconButtonProps) {
 // ────────────────────────────────────────────────────────────────────
 
 interface TopBarProps {
+  summary?: ReactNode;
   roomCode: string;
   compact?: boolean;
   useSocialistTheme?: boolean;
@@ -61,6 +62,7 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  summary,
   roomCode,
   compact = false,
   useSocialistTheme = false,
@@ -181,6 +183,7 @@ export function TopBar({
             {t.game.dev}
           </button>
         )}
+        {summary}
         <IconButton title={t.game.settings} onClick={onSettings}>
           <Settings size={14} />
         </IconButton>
