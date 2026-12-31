@@ -297,6 +297,51 @@ export function CreditsModal({ isOpen, onClose }: CreditsModalProps) {
                 </a>
               </p>
             </Section>
+
+            <Section caption="This Fork">
+              <p
+                style={{
+                  margin: "0 0 8px",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: "4px 10px",
+                }}
+              >
+                <ExternalLink href="https://cello.design">
+                  Cello Rondon
+                </ExternalLink>
+                <span style={{ color: "rgba(245,234,208,0.35)" }}>·</span>
+                <a
+                  href="https://github.com/celloopa/coopoly-deal"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    color: "var(--accent, #f0c14a)",
+                    textDecoration: "none",
+                    borderBottom: "1px dotted rgba(240,193,74,0.4)",
+                  }}
+                >
+                  <Github size={13} />
+                  <span>Fork source</span>
+                </a>
+              </p>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 12.5,
+                  color: "rgba(245,234,208,0.7)",
+                }}
+              >
+                Responsive table UI across phones, laptops, and ultrawide
+                screens (multi-opponent view, floating hand, adaptive bank
+                cards, turn log &amp; opening roll), plus turn-based async mode
+                with push notifications — built on Alex&apos;s engine.
+              </p>
+            </Section>
           </div>
         </motion.div>
       </div>

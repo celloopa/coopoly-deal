@@ -520,6 +520,34 @@ export function LobbyScreen({
           <span style={{ color: "rgba(245,234,208,0.3)" }}>
             v{__APP_VERSION__}
           </span>
+          <div style={{ marginTop: 4, color: "rgba(245,234,208,0.38)" }}>
+            Responsive UI &amp; async fork by{" "}
+            <a
+              href="https://cello.design"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                color: "rgba(245,234,208,0.65)",
+                textDecoration: "none",
+                borderBottom: "1px dotted rgba(245,234,208,0.28)",
+              }}
+            >
+              Cello Rondon
+            </a>
+            {" · "}
+            <a
+              href="https://github.com/celloopa/coopoly-deal"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                color: "rgba(245,234,208,0.65)",
+                textDecoration: "none",
+                borderBottom: "1px dotted rgba(245,234,208,0.28)",
+              }}
+            >
+              Fork
+            </a>
+          </div>
         </div>
       </motion.div>
     </div>

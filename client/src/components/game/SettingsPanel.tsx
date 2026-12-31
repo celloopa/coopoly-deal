@@ -239,7 +239,17 @@ export function SettingsPanel({
           </a>
         </div>
         <div className="mt-1 text-[var(--ink-muted)]">
-          {t.lobby.madeWithLoveBy} <a href="https://alex.wohlbruck.com" target="_blank" rel="noopener noreferrer">Alex Wohlbruck</a>
+          {t.lobby.madeWithLoveBy} <a href="https://alex.wohlbruck.com" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent)]">Alex Wohlbruck</a>
+        </div>
+        <div className="mt-1 text-[11px] text-[var(--ink-muted)]">
+          Responsive UI &amp; async fork by{" "}
+          <a href="https://cello.design" target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-[var(--accent)]">
+            Cello Rondon
+          </a>
+          {" · "}
+          <a href="https://github.com/celloopa/coopoly-deal" target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-[var(--accent)]">
+            Fork
+          </a>
         </div>
       </div>
     </BottomSheet>
