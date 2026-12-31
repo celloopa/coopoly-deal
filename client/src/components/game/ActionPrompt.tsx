@@ -30,6 +30,69 @@ interface ActionPromptProps {
   onAccept: () => void;
 }
 
+function pickDefaultPayment(me: ClientPlayer | undefined, amountDue: number): string[] {
+  if (!me || amountDue <= 0) return [];
+  const bank = me.bank.filter((c) => c.value > 0);
+  const props = me.properties.flatMap((s) => [
+    ...s.cards.filter((c) => c.value > 0),
+    ...(s.house && s.house.value > 0 ? [s.house] : []),
+    ...(s.hotel && s.hotel.value > 0 ? [s.hotel] : []),
+  ]);
+  const all = [...bank, ...props];
+  const totalValue = all.reduce((sum, c) => sum + c.value, 0);
+  if (totalValue === 0) return [];
+  // Must surrender everything on the table — pre-select all for 1-click Pay.
+  if (totalValue <= amountDue) return all.map((c) => c.id);
+
+  // If cash in the bank alone covers the amount, pre-select the cleanest bank combo
+  // (smallest total >= amountDue, preferring fewer cards and pure Money bills).
+  const bankTotal = bank.reduce((sum, c) => sum + c.value, 0);
+  if (bankTotal < amountDue) return [];
+
+  const sorted = [...bank].sort((a, b) => {
+    const aMoney = a.type === CardType.Money ? 0 : 1;
+    const bMoney = b.type === CardType.Money ? 0 : 1;
+    return aMoney - bMoney || b.value - a.value;
+  });
+  let bestIds: string[] = [];
+  let bestSum = Infinity;
+  let bestActions = Infinity;
+
+  function search(i: number, sum: number, actions: number, picked: string[]) {
+    if (sum >= amountDue) {
+      if (
+        sum < bestSum ||
+        (sum === bestSum && actions < bestActions) ||
+        (sum === bestSum && actions === bestActions && picked.length < bestIds.length)
+      ) {
+        bestSum = sum;
+        bestActions = actions;
+        bestIds = [...picked];
+      }
+      return;
+    }
+    if (i >= sorted.length || sum >= bestSum) return;
+    const card = sorted[i]!;
+    picked.push(card.id);
+    search(i + 1, sum + card.value, actions + (card.type === CardType.Money ? 0 : 1), picked);
+    picked.pop();
+    search(i + 1, sum, actions, picked);
+  }
+
+  // Cap exponential search for unusually huge banks; greedy fallback handles 15+ bills.
+  if (sorted.length <= 14) {
+    search(0, 0, 0, []);
+  } else {
+    let sum = 0;
+    for (const c of sorted) {
+      if (sum >= amountDue) break;
+      bestIds.push(c.id);
+      sum += c.value;
+    }
+  }
+  return bestIds;
+}
+
 export function ActionPrompt({
   waitingIds,
   onRules,
@@ -44,7 +107,15 @@ export function ActionPrompt({
 }: ActionPromptProps) {
   const layout = useLayout();
   const { wideCompact, tallEnoughForHand } = useViewportPosture();
-  const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+  const me = players.find((p) => p.id === playerId);
+  const needsPaymentOnOpen =
+    !action.justSayNoChain &&
+    (action.type === "rent" ||
+      action.type === "debtCollector" ||
+      action.type === "birthday");
+  const [selectedCardIds, setSelectedCardIds] = useState<string[]>(() =>
+    needsPaymentOnOpen ? pickDefaultPayment(me, action.amount ?? 0) : [],
+  );
   const [minimized, setMinimized] = useState(false);
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
   const { t, locale } = useI18n();
@@ -54,7 +125,6 @@ export function ActionPrompt({
   const isTarget = action.targetPlayerIds.includes(playerId);
   const hasResponded = action.respondedPlayerIds.includes(playerId);
   const sourcePlayer = players.find((p) => p.id === action.sourcePlayerId);
-  const me = players.find((p) => p.id === playerId);
 
 
   const isJSNChain = action.justSayNoChain;
@@ -537,6 +607,7 @@ export function ActionPrompt({
                       key={card.id}
                       card={card}
                       width={84}
+                      disableHover
                       selected={selectedCardIds.includes(card.id)}
                       onClick={() => toggleCard(card.id)}
                       useSocialistTheme={useSocialistTheme}
@@ -578,6 +649,7 @@ export function ActionPrompt({
                         <GameCard
                           card={card}
                           width={84}
+                          disableHover
                           selected={isSelected}
                           useSocialistTheme={useSocialistTheme}
                         />
