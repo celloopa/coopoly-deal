@@ -458,6 +458,7 @@ export const id: Translations = {
     nextOpponent: "Lawan berikutnya",
     previousOpponent: "Lawan sebelumnya",
     noOpponent: "Tidak ada lawan",
+    allOpponents: "Semua lawan",
     noOpponents: "tidak ada lawan",
     scrollToSwitch: "gulir untuk berganti",
     yourSetsAndBank: "Set kamu · bank",

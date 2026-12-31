@@ -456,6 +456,7 @@ export const mr: Translations = {
     nextOpponent: "पुढचा विरोधक",
     previousOpponent: "मागचा विरोधक",
     noOpponent: "विरोधक नाही",
+    allOpponents: "सर्व विरोधक",
     noOpponents: "विरोधक नाहीत",
     scrollToSwitch: "बदलण्यासाठी स्क्रोल करा",
     yourSetsAndBank: "तुमचे सेट · बँक",

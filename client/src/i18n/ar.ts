@@ -450,6 +450,7 @@ export const ar: Translations = {
     nextOpponent: "الخصم التالي",
     previousOpponent: "الخصم السابق",
     noOpponent: "لا يوجد خصم",
+    allOpponents: "كل الخصوم",
     noOpponents: "لا خصوم",
     scrollToSwitch: "مرّر للتبديل",
     yourSetsAndBank: "مجموعاتك · البنك",

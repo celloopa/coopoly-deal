@@ -463,6 +463,7 @@ export const ptBR: Translations = {
     nextOpponent: "Próximo adversário",
     previousOpponent: "Adversário anterior",
     noOpponent: "Sem adversário",
+    allOpponents: "Todos os adversários",
     noOpponents: "sem adversários",
     scrollToSwitch: "role para trocar",
     yourSetsAndBank: "Seus conjuntos · banco",

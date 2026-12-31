@@ -466,6 +466,7 @@ export const de: Translations = {
     nextOpponent: "Nächster Gegner",
     previousOpponent: "Vorheriger Gegner",
     noOpponent: "Kein Gegner",
+    allOpponents: "Alle Gegner",
     noOpponents: "keine Gegner",
     scrollToSwitch: "scrollen zum Wechseln",
     yourSetsAndBank: "Deine Sätze · Bank",

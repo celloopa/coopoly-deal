@@ -1,3 +1,4 @@
+import { OpponentTables } from "./layout/OpponentTables";
 import { useState } from "react";
 import type {
   PendingAction,
@@ -304,8 +305,12 @@ export function ActionPrompt({
       isOpen={true}
       onClose={() => {}}
       closable={false}
-      title={useSocialistTheme ? `${t.socialist.directive}!` : `${t.prompts.action}!`}
+      title={useSocialistTheme ? t.socialist.directive : t.prompts.action}
       height="h-auto"
+      reference={{
+        title: t.ui.allOpponents,
+        content: <OpponentTables players={players.filter(p => p.id !== playerId)} highlight={action.sourcePlayerId} />,
+      }}
       footer={footerButtons}
       playSound={true}
     >

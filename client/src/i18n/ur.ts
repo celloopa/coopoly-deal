@@ -460,6 +460,7 @@ export const ur: Translations = {
     nextOpponent: "اگلا مخالف",
     previousOpponent: "پچھلا مخالف",
     noOpponent: "کوئی مخالف نہیں",
+    allOpponents: "تمام مخالفین",
     noOpponents: "کوئی مخالف نہیں",
     scrollToSwitch: "بدلنے کے لیے اسکرول کریں",
     yourSetsAndBank: "آپ کے سیٹ · بینک",

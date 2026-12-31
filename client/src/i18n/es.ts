@@ -462,6 +462,7 @@ export const es: Translations = {
     nextOpponent: "Siguiente rival",
     previousOpponent: "Rival anterior",
     noOpponent: "Sin rival",
+    allOpponents: "Todos los rivales",
     noOpponents: "sin rivales",
     scrollToSwitch: "desplaza para cambiar",
     yourSetsAndBank: "Tus sets · banco",

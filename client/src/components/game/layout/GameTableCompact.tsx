@@ -1,3 +1,4 @@
+import { OpponentView } from "./OpponentTables";
 // GameTableCompact — mobile/tablet layout (<1024px).
 // Mirrors the design's MockupGameMobile: vertical flow.
 //
@@ -86,6 +87,9 @@ export function GameTableCompact({
   const {
     me,
     opponents,
+    overview,
+    toggleOverview,
+    focusPlayer,
     activeOppId,
     setActiveOppId,
     activeOpp,
@@ -143,7 +147,7 @@ export function GameTableCompact({
       <OpponentRail
         players={seatPlayers}
         activeId={activeOppId}
-        onSelect={setActiveOppId}
+        onSelect={focusPlayer}
         compact
       />
 
@@ -163,75 +167,78 @@ export function GameTableCompact({
           overflow: "hidden",
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "baseline",
-            marginBottom: 4,
-            flexShrink: 0,
-          }}
-        >
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 9,
-              color: "rgba(245,234,208,0.6)",
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-            }}
-          >
-            {activeOpp
-              ? fmt(t.ui.playersTable, {
-                  name: activeOpp.name,
-                  table: t.game.table.toLowerCase(),
-                })
-              : t.ui.noOpponent}
-          </div>
+        <OpponentView players={opponents} overview={overview} toggle={toggleOverview}
+          highlight={gameState.turn?.playerId} focusPlayer={focusPlayer}>
           <div
             style={{
               display: "flex",
-              alignItems: "center",
-              gap: 8,
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              marginBottom: 4,
+              flexShrink: 0,
             }}
           >
-            {activeOppStats && (
-              <div
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 9,
-                  color: "rgba(245,234,208,0.4)",
-                }}
-              >
-                {fmt(t.ui.oppStats, {
-                  n: activeOppStats.complete,
-                  cards: activeOppStats.handCount,
-                })}
-              </div>
-            )}
-            {opponents.length > 1 && (
-              <div
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 8,
-                  color: "rgba(245,234,208,0.3)",
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                }}
-              >
-                {t.ui.swipe}
-              </div>
-            )}
+            <div
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 9,
+                color: "rgba(245,234,208,0.6)",
+                letterSpacing: "0.06em",
+                textTransform: "uppercase",
+              }}
+            >
+              {activeOpp
+                ? fmt(t.ui.playersTable, {
+                    name: activeOpp.name,
+                    table: t.game.table.toLowerCase(),
+                  })
+                : t.ui.noOpponent}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              {activeOppStats && (
+                <div
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 9,
+                    color: "rgba(245,234,208,0.4)",
+                  }}
+                >
+                  {fmt(t.ui.oppStats, {
+                    n: activeOppStats.complete,
+                    cards: activeOppStats.handCount,
+                  })}
+                </div>
+              )}
+              {opponents.length > 1 && (
+                <div
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 8,
+                    color: "rgba(245,234,208,0.3)",
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {t.ui.swipe}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-        <OpponentCarousel
-          opponents={opponents}
-          activeOppId={activeOppId}
-          onActiveChange={setActiveOppId}
-          gameState={gameState}
-          draggingCard={draggingCard}
-          compact
-        />
+          <OpponentCarousel
+            opponents={opponents}
+            activeOppId={activeOppId}
+            onActiveChange={setActiveOppId}
+            gameState={gameState}
+            draggingCard={draggingCard}
+            compact
+          />
+        </OpponentView>
       </div>
 
       {/* 3. You-strip — deck/discard counts | turn pill | end turn */}

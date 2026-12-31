@@ -455,6 +455,7 @@ export const en: Translations = {
     nextOpponent: "Next opponent",
     previousOpponent: "Previous opponent",
     noOpponent: "No opponent",
+    allOpponents: "All opponents",
     noOpponents: "no opponents",
     scrollToSwitch: "scroll to switch",
     yourSetsAndBank: "Your sets · bank",

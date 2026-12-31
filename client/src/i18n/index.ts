@@ -476,6 +476,7 @@ export interface Translations {
     nextOpponent: string;
     previousOpponent: string;
     noOpponent: string;
+    allOpponents: string;
     noOpponents: string;
     scrollToSwitch: string;
     yourSetsAndBank: string;

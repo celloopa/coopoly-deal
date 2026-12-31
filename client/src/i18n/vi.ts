@@ -453,6 +453,7 @@ export const vi: Translations = {
     nextOpponent: "Đối thủ kế tiếp",
     previousOpponent: "Đối thủ trước",
     noOpponent: "Không có đối thủ",
+    allOpponents: "Tất cả đối thủ",
     noOpponents: "chưa có đối thủ",
     scrollToSwitch: "cuộn để chuyển",
     yourSetsAndBank: "Bộ của bạn · ngân hàng",

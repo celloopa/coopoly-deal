@@ -454,6 +454,7 @@ export const bn: Translations = {
     nextOpponent: "পরের প্রতিপক্ষ",
     previousOpponent: "আগের প্রতিপক্ষ",
     noOpponent: "প্রতিপক্ষ নেই",
+    allOpponents: "সব প্রতিপক্ষ",
     noOpponents: "প্রতিপক্ষ নেই",
     scrollToSwitch: "বদলাতে স্ক্রল করুন",
     yourSetsAndBank: "আপনার সেট · ব্যাংক",

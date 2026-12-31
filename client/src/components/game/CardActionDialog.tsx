@@ -1,3 +1,4 @@
+import { OpponentTables } from "./layout/OpponentTables";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   type Card,
@@ -768,6 +769,15 @@ export function CardActionDialog({
       onClose={onClose}
       title={t.game.playCard}
       height="h-auto"
+      reference={(
+        activeCard.type === CardType.ForceDeal || activeCard.type === CardType.SlyDeal ||
+        activeCard.type === CardType.DealBreaker || activeCard.type === CardType.DebtCollector ||
+        activeCard.type === CardType.Birthday || activeCard.type === CardType.RentDual ||
+        activeCard.type === CardType.RentWild
+      ) ? {
+        title: t.ui.allOpponents,
+        content: <OpponentTables players={opponents} />,
+      } : undefined}
       footer={footerButtons}
       playSound={true}
     >

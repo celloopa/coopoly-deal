@@ -473,6 +473,7 @@ export const ta: Translations = {
     nextOpponent: "அடுத்த எதிராளி",
     previousOpponent: "முந்தைய எதிராளி",
     noOpponent: "எதிராளி இல்லை",
+    allOpponents: "அனைத்து எதிராளிகளும்",
     noOpponents: "எதிராளிகள் இல்லை",
     scrollToSwitch: "மாற்ற ஸ்க்ரோல் செய்",
     yourSetsAndBank: "உங்கள் தொகுப்புகள் · வங்கி",

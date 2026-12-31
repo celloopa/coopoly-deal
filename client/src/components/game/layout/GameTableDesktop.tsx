@@ -1,8 +1,9 @@
 // GameTableDesktop — around-the-table layout for ≥1024px viewports.
-// Opponents live in a chip rail at the top with a swipeable carousel
+// Opponents share a grid. Selecting a seat opens the swipeable carousel
 // of boards center-left, deck+discard live center-right, and "you"
 // pin to the bottom in a gold platter.
 
+import { OpponentView } from "./OpponentTables";
 import { useRef } from "react";
 import type {
   ClientGameState,
@@ -61,6 +62,9 @@ export function GameTableDesktop({
   const {
     me,
     opponents,
+    overview,
+    toggleOverview,
+    focusPlayer,
     activeOppId,
     setActiveOppId,
     activeOpp,
@@ -73,6 +77,7 @@ export function GameTableDesktop({
     isMyTurn,
     setToast,
   } = useGameTableState(gameState, playerId);
+
 
   const turnOwnerId = gameState.turn?.playerId;
 
@@ -107,7 +112,7 @@ export function GameTableDesktop({
         <OpponentRail
           players={seatPlayers}
           activeId={activeOppId}
-          onSelect={setActiveOppId}
+          onSelect={focusPlayer}
           onScrollLeft={() => {
             if (!seatPlayers.length) return;
             const idx = seatPlayers.findIndex((p) => p.id === activeOppId);
@@ -115,13 +120,13 @@ export function GameTableDesktop({
               seatPlayers[
                 (idx - 1 + seatPlayers.length) % seatPlayers.length
               ];
-            setActiveOppId(prev.id);
+            focusPlayer(prev.id);
           }}
           onScrollRight={() => {
             if (!seatPlayers.length) return;
             const idx = seatPlayers.findIndex((p) => p.id === activeOppId);
             const next = seatPlayers[(idx + 1) % seatPlayers.length];
-            setActiveOppId(next.id);
+            focusPlayer(next.id);
           }}
         />
       </div>
@@ -154,73 +159,76 @@ export function GameTableDesktop({
             overflow: "hidden",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "baseline",
-              marginBottom: 6,
-              flexShrink: 0,
-            }}
-          >
-            <div
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 10,
-                color: "rgba(245,234,208,0.55)",
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-              }}
-            >
-              {activeOpp ? fmt(t.ui.playersTable, { name: activeOpp.name, table: t.game.table.toLowerCase() }) : t.ui.noOpponent}
-              {turnOwnerId === activeOppId && " · in play"}
-              {activeOppStats &&
-                activeOppStats.setsToWin > 0 &&
-                activeOppStats.setsToWin <= 1 &&
-                " · 1 set from win"}
-            </div>
+          <OpponentView players={opponents} overview={overview} toggle={toggleOverview}
+            highlight={gameState.turn?.playerId} focusPlayer={focusPlayer}>
             <div
               style={{
                 display: "flex",
-                alignItems: "center",
-                gap: 8,
+                justifyContent: "space-between",
+                alignItems: "baseline",
+                marginBottom: 6,
+                flexShrink: 0,
               }}
             >
-              {activeOppStats && (
-                <div
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 10,
-                    color: "rgba(245,234,208,0.4)",
-                  }}
-                >
-                  {activeOppStats.complete} complete ·{" "}
-                  {activeOppStats.partial} partial ·{" "}
-                  {activeOppStats.handCount} cards in hand
-                </div>
-              )}
-              {opponents.length > 1 && (
-                <div
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 9,
-                    color: "rgba(245,234,208,0.3)",
-                    letterSpacing: "0.08em",
-                    textTransform: "uppercase",
-                  }}
-                >
-                  {t.ui.scrollToSwitch}
-                </div>
-              )}
+              <div
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  fontSize: 10,
+                  color: "rgba(245,234,208,0.55)",
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                }}
+              >
+                {activeOpp ? fmt(t.ui.playersTable, { name: activeOpp.name, table: t.game.table.toLowerCase() }) : t.ui.noOpponent}
+                {turnOwnerId === activeOppId && " · in play"}
+                {activeOppStats &&
+                  activeOppStats.setsToWin > 0 &&
+                  activeOppStats.setsToWin <= 1 &&
+                  " · 1 set from win"}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                {activeOppStats && (
+                  <div
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 10,
+                      color: "rgba(245,234,208,0.4)",
+                    }}
+                  >
+                    {activeOppStats.complete} complete ·{" "}
+                    {activeOppStats.partial} partial ·{" "}
+                    {activeOppStats.handCount} cards in hand
+                  </div>
+                )}
+                {opponents.length > 1 && (
+                  <div
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 9,
+                      color: "rgba(245,234,208,0.3)",
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    {t.ui.scrollToSwitch}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-          <OpponentCarousel
-            opponents={opponents}
-            activeOppId={activeOppId}
-            onActiveChange={setActiveOppId}
-            gameState={gameState}
-            draggingCard={draggingCard}
-          />
+            <OpponentCarousel
+              opponents={opponents}
+              activeOppId={activeOppId}
+              onActiveChange={setActiveOppId}
+              gameState={gameState}
+              draggingCard={draggingCard}
+            />
+          </OpponentView>
         </div>
 
         {/* Deck + Discard rail */}

@@ -471,6 +471,7 @@ export const fil: Translations = {
     nextOpponent: "Susunod na kalaban",
     previousOpponent: "Nakaraang kalaban",
     noOpponent: "Walang kalaban",
+    allOpponents: "Lahat ng kalaban",
     noOpponents: "walang kalaban",
     scrollToSwitch: "mag-scroll para magpalit",
     yourSetsAndBank: "Mga set mo · bangko",

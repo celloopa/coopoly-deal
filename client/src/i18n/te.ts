@@ -455,6 +455,7 @@ export const te: Translations = {
     nextOpponent: "తర్వాతి ప్రత్యర్థి",
     previousOpponent: "మునుపటి ప్రత్యర్థి",
     noOpponent: "ప్రత్యర్థి లేరు",
+    allOpponents: "ప్రత్యర్థులందరూ",
     noOpponents: "ప్రత్యర్థులు లేరు",
     scrollToSwitch: "మార్చడానికి స్క్రోల్ చేయండి",
     yourSetsAndBank: "మీ సెట్లు · బ్యాంకు",

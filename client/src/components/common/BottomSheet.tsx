@@ -11,7 +11,7 @@
 // Backdrop is clickable (close on outside-tap), and ESC closes too.
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useSoundManager } from "../../hooks/useSoundManager";
 import { useLayout } from "../../hooks/useLayout";
@@ -23,6 +23,7 @@ interface BottomSheetProps {
   title?: string;
   children: ReactNode;
   footer?: ReactNode;
+  reference?: { title: string; content: ReactNode };
   /** Tailwind height class (e.g. "h-80"). Honored on compact (sheet) only. */
   height?: string;
   /** Tailwind max-width class (e.g. "max-w-lg"). Honored on both variants. */
@@ -38,11 +39,14 @@ export function BottomSheet({
   title,
   children,
   footer,
+  reference,
   height = "h-80",
   maxWidth = "max-w-lg",
   playSound = false,
   closable = true,
 }: BottomSheetProps) {
+  const [showReference, setShowReference] = useState(true);
+  const wide = reference && showReference;
   const { play } = useSoundManager();
   const layout = useLayout();
   const isModal = layout === "table";
@@ -101,6 +105,12 @@ export function BottomSheet({
           </>
         )}
       </div>
+      {reference && isModal && (
+        <button type="button" aria-pressed={showReference} onClick={() => setShowReference(!showReference)}
+          className="cursor-pointer rounded-lg border border-white/20 px-3 py-1.5 text-xs aria-pressed:bg-amber-200/10 aria-pressed:text-amber-200">
+          {reference.title}
+        </button>
+      )}
       {closable && <ModalCloseButton onClick={onClose} />}
     </div>
   );
@@ -147,7 +157,7 @@ export function BottomSheet({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.18, ease: [0.22, 0.9, 0.32, 1] }}
-              className={`fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[110] w-full ${maxWidth}`}
+              className={`fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[110] w-full ${wide ? "max-w-[min(96vw,1500px)]" : maxWidth}`}
               style={{
                 ...baseShellStyle,
                 borderRadius: 16,
@@ -155,27 +165,37 @@ export function BottomSheet({
               }}
               onClick={(e) => e.stopPropagation()}
             >
-              {header}
-              <div
-                style={{
-                  flex: 1,
-                  overflowY: "auto",
-                  padding: "14px 22px 18px",
-                }}
-              >
-                {children}
-              </div>
-              {footer && (
-                <div
-                  style={{
-                    padding: "14px 22px",
-                    borderTop: "1px solid rgba(255,255,255,0.05)",
-                    flexShrink: 0,
-                  }}
-                >
-                  {footer}
+              <div className="flex min-h-0" style={{ height: wide ? "85dvh" : undefined }}>
+                {wide && (
+                  <aside className="min-w-0 flex-1 overflow-y-auto border-e border-white/10 bg-black/20 p-4">
+                    <h2 className="mb-3 font-semibold text-amber-200">{reference.title}</h2>
+                    {reference.content}
+                  </aside>
+                )}
+                <div className={wide ? "flex w-[min(46vw,512px)] flex-col" : "flex w-full flex-col"}>
+                  {header}
+                  <div
+                    style={{
+                      flex: 1,
+                      overflowY: "auto",
+                      padding: "14px 22px 18px",
+                    }}
+                  >
+                    {children}
+                  </div>
+                  {footer && (
+                    <div
+                      style={{
+                        padding: "14px 22px",
+                        borderTop: "1px solid rgba(255,255,255,0.05)",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {footer}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </motion.div>
           ) : (
             // ───── Bottom sheet (mobile / compact) ─────
@@ -189,6 +209,7 @@ export function BottomSheet({
               className={`fixed bottom-0 left-0 right-0 mx-auto z-[110] w-full ${maxWidth} ${height}`}
               style={{
                 ...baseShellStyle,
+                maxHeight: reference ? "90dvh" : undefined,
                 borderTopLeftRadius: 18,
                 borderTopRightRadius: 18,
                 borderBottomLeftRadius: 0,
@@ -204,6 +225,12 @@ export function BottomSheet({
                   padding: "14px 18px 18px",
                 }}
               >
+                {reference && (
+                  <details className="mb-3 rounded-xl border border-white/10 bg-black/20 px-3 open:pb-3">
+                    <summary className="cursor-pointer py-3 text-sm font-semibold text-amber-200">{reference.title}</summary>
+                    {reference.content}
+                  </details>
+                )}
                 {children}
               </div>
               {footer && (

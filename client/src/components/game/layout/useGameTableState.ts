@@ -5,7 +5,7 @@
  * GameTableCompact and GameTableDesktop.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ClientGameState, Card, PropertyColor } from "../../../types/game";
 import { CardType } from "../../../types/game";
 import { useGameStore } from "../../../hooks/useGameStore";
@@ -20,6 +20,9 @@ export interface GameTableState {
   me: ClientGameState["players"][number] | undefined;
   /** All opponents */
   opponents: ReturnType<typeof useActiveOpponent>["opponents"];
+  overview: boolean;
+  toggleOverview: () => void;
+  focusPlayer: (id: string) => void;
   /** Currently selected opponent id */
   activeOppId: string | null;
   /** Setter for active opponent */
@@ -57,6 +60,11 @@ export function useGameTableState(
 ): GameTableState {
   const { opponents, activeOppId, setActiveOppId, activeOpp } =
     useActiveOpponent(gameState, playerId);
+  const [overview, setOverview] = useState(opponents.length > 1);
+  function focusPlayer(id: string) {
+    setActiveOppId(id);
+    setOverview(false);
+  }
   const me = gameState.players.find((p) => p.id === playerId);
   const allowDuplicateSets = !!gameState.settings.allowDuplicateSets;
   const setToast = useGameStore((s) => s.setToast);
@@ -94,6 +102,9 @@ export function useGameTableState(
   return {
     me,
     opponents,
+    overview,
+    toggleOverview: () => setOverview(value => !value),
+    focusPlayer,
     activeOppId,
     setActiveOppId,
     activeOpp,
