@@ -502,11 +502,36 @@ export class GameEngine {
     // Watchdog: if a bot's turn has been inactive for 30+ seconds,
     // force-advance regardless of turn timer settings. This prevents
     // bot turns from getting permanently stuck due to edge cases in
-    // action resolution or Just Say No chains.
+    // action resolution or Just Say No chains. Never fire while legitimately
+    // waiting on a connected human player to respond.
     const BOT_WATCHDOG_MS = 30_000;
     const currentPlayer = state.players[state.currentPlayerIndex];
+    const isConnectedHuman = (id: string) => {
+      const p = state.players.find((pl) => pl.id === id);
+      return Boolean(p && !p.isBot && p.connected);
+    };
+    const waitingOnHuman = (() => {
+      const t = state.turn;
+      if (!t || t.phase !== TurnPhase.ActionPending) return false;
+      if (t.pendingWildcardAssignment && isConnectedHuman(t.pendingWildcardAssignment.playerId)) {
+        return true;
+      }
+      const action = t.pendingAction;
+      if (!action) return false;
+      if (action.justSayNoChain) {
+        const responderId =
+          action.justSayNoChain.targetPlayerId === action.sourcePlayerId
+            ? action.justSayNoChain.initiatorTargetId
+            : action.sourcePlayerId;
+        return isConnectedHuman(responderId);
+      }
+      return action.targetPlayerIds.some(
+        (id) => !action.respondedPlayerIds.includes(id) && isConnectedHuman(id),
+      );
+    })();
     if (
       currentPlayer?.isBot &&
+      !waitingOnHuman &&
       now - state.lastActivityAt > BOT_WATCHDOG_MS
     ) {
       // Unsticking the turn can also *end* it: resolving the last pending

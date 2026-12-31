@@ -3743,6 +3743,7 @@ describe("GameEngine", () => {
       const bot = currentPlayer(state);
       bot.isBot = true;
       const target = state.players.find((p) => p.id !== bot.id)!;
+      target.isBot = true;
 
       const dc = givePlayerCard(bot, makeAction(CardType.DebtCollector, 3));
       engine.playActionCard(state, bot.id, {
@@ -3800,6 +3801,7 @@ describe("GameEngine", () => {
       const bot = currentPlayer(state);
       bot.isBot = true;
       const target = state.players.find((p) => p.id !== bot.id)!;
+      target.isBot = true;
 
       const dc = givePlayerCard(bot, makeAction(CardType.DebtCollector, 3));
       engine.playActionCard(state, bot.id, {
@@ -3836,6 +3838,27 @@ describe("GameEngine", () => {
       expect(state.turn!.pendingAction).toBeNull();
       expect(state.turn!.phase).toBe(TurnPhase.Play);
       expect(state.turn!.cardsPlayed).toBe(0);
+    });
+
+    it("does not skip a connected human player waiting to respond to a bot action", () => {
+      const { state, engine } = startTestGame(2);
+      const bot = currentPlayer(state);
+      bot.isBot = true;
+      const human = state.players.find((p) => p.id !== bot.id)!;
+      human.isBot = false;
+      human.connected = true;
+
+      const dc = givePlayerCard(bot, makeAction(CardType.DebtCollector, 3));
+      engine.playActionCard(state, bot.id, {
+        action: "debtCollector",
+        cardId: dc.id,
+        targetPlayerId: human.id,
+      });
+      state.lastActivityAt = Date.now() - 60_000;
+
+      expect(engine.handleTurnTimeout(state)).toBe(false);
+      expect(state.turn!.pendingAction).not.toBeNull();
+      expect(state.turn!.playerId).toBe(bot.id);
     });
   });
 });

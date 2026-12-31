@@ -334,7 +334,18 @@ export function ActionPrompt({
       footer={footerButtons}
       playSound={true}
     >
-      <p ref={responseStart} className="text-[var(--ink-secondary)] text-sm mb-2">{getActionDescription()}</p>
+      <p ref={responseStart} className="mb-2 flex items-baseline gap-1.5 text-sm text-[var(--ink-secondary)]">
+        {needsPayment && !isJSNChain ? (
+          <>
+            <span>{locale === "en" ? "From" : ""}</span>
+            <strong className="text-base font-bold text-[var(--ink-primary)]">
+              {sourcePlayer?.name ?? t.prompts.someone}
+            </strong>
+          </>
+        ) : (
+          getActionDescription()
+        )}
+      </p>
       {onRules && <button type="button" onClick={onRules} className="float-right cursor-pointer px-2 py-1 text-sm font-semibold text-[var(--accent)] underline">{t.common.rules}</button>}
       {summary}
       {/* Show Deal Breaker preview - complete set being stolen */}
@@ -493,44 +504,36 @@ export function ActionPrompt({
             <div className="mb-3">
               <p className="text-[var(--ink-secondary)] text-xs mb-1">{soc ? t.socialist.properties : t.common.properties}</p>
               <div className="deal-surface-inset flex flex-wrap gap-2 p-2">
-                {me.properties.flatMap((set) => [
-                  ...set.cards
-                    .filter((c) => c.value > 0)
-                    .map((card) => (
-                      <GameCard
-                        key={card.id}
-                        card={card}
-                        width={84}
-                        selected={selectedCardIds.includes(card.id)}
-                        onClick={() => toggleCard(card.id)}
-                        useSocialistTheme={useSocialistTheme}
-                      />
-                    )),
-                  ...(set.house && set.house.value > 0
-                    ? [
+                {me.properties
+                  .flatMap((set) => [
+                    ...set.cards.filter((c) => c.value > 0),
+                    ...(set.house && set.house.value > 0 ? [set.house] : []),
+                    ...(set.hotel && set.hotel.value > 0 ? [set.hotel] : []),
+                  ])
+                  .map((card) => {
+                    const isSelected = selectedCardIds.includes(card.id);
+                    return (
+                      <div key={card.id} className="relative pt-2 pr-1">
                         <GameCard
-                          key={set.house.id}
-                          card={set.house}
+                          card={card}
                           width={84}
-                          selected={selectedCardIds.includes(set.house.id)}
-                          onClick={() => toggleCard(set.house!.id)}
+                          selected={isSelected}
+                          onClick={() => toggleCard(card.id)}
                           useSocialistTheme={useSocialistTheme}
-                        />,
-                      ]
-                    : []),
-                  ...(set.hotel && set.hotel.value > 0
-                    ? [
-                        <GameCard
-                          key={set.hotel.id}
-                          card={set.hotel}
-                          width={84}
-                          selected={selectedCardIds.includes(set.hotel.id)}
-                          onClick={() => toggleCard(set.hotel!.id)}
-                          useSocialistTheme={useSocialistTheme}
-                        />,
-                      ]
-                    : []),
-                ])}
+                        />
+                        <span
+                          aria-hidden
+                          className={`pointer-events-none absolute top-0 right-0 z-10 rounded-full border px-1.5 py-0.5 text-[11px] font-black leading-none tabular-nums shadow-md ${
+                            isSelected
+                              ? "border-emerald-200 bg-emerald-400 text-emerald-950"
+                              : "border-amber-200/70 bg-[#14171c] text-amber-200"
+                          }`}
+                        >
+                          ${card.value}M
+                        </span>
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           )}

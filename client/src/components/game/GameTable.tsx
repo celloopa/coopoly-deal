@@ -669,6 +669,7 @@ export function GameTable({
       {/* Pending action prompt */}
       {pendingAction && me && (
         <ActionPrompt
+          key={`${pendingAction.sourcePlayerId}:${pendingAction.type}:${pendingAction.amount ?? ""}:${pendingAction.justSayNoChain?.depth ?? 0}`}
           waitingIds={waitingIds}
           onRules={() => openModal("rules")}
           summary={<TurnSummary inline rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
