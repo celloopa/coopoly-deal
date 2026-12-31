@@ -7,7 +7,8 @@ import { CardBack } from "../cards/GameCard";
 import { CardHand } from "./CardHand";
 import { useI18n } from "../../i18n";
 import { useGameStore } from "../../hooks/useGameStore";
-import { Clock } from "lucide-react";
+import { FloatingHandPod } from "./FloatingHandPod";
+import { Clock, PictureInPicture2 } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface PlayerTurnBarProps {
@@ -32,6 +33,8 @@ interface PlayerTurnBarProps {
    * (which are already provided by OpponentRail and the right-rail pile in the
    * desktop layout). */
   hideRedundantChrome?: boolean;
+  isHandFloating: boolean;
+  onHandModeChange: (mode: "floating" | "docked") => void;
   summary?: React.ReactNode;
   /** Tick this to clear the hand's peek state. */
   peekResetSignal?: number | string | null;
@@ -54,6 +57,8 @@ export function PlayerTurnBar({
   onCreateNewSet,
   setDraggingCard,
   hideRedundantChrome = false,
+  isHandFloating,
+  onHandModeChange,
   summary,
   peekResetSignal = null,
 }: PlayerTurnBarProps) {
@@ -76,6 +81,47 @@ export function PlayerTurnBar({
   );
 
   if (!me) return null;
+
+  const hand = (
+    <div
+      ref={cardHandRef}
+      className={
+        hideRedundantChrome
+          ? "relative min-w-0 flex-1 overflow-visible"
+          : "border-t border-white/10 overflow-y-auto max-h-[40vh]"
+      }
+    >
+      {hideRedundantChrome && !isHandFloating && (
+        <button
+          type="button"
+          title="Pop out movable hand"
+          aria-label="Pop out hand"
+          onClick={() => onHandModeChange("floating")}
+          className="absolute left-0 top-0 z-20 rounded-lg border border-white/10 bg-black/30 p-1.5 text-white/70 backdrop-blur hover:bg-white/15 hover:text-white"
+        >
+          <PictureInPicture2 size={15} />
+        </button>
+      )}
+      <div className={hideRedundantChrome ? (isHandFloating ? "px-1 pb-1" : "pl-8 pr-1 pb-1") : short ? "px-2 py-1.5" : "px-3 py-4"}>
+        <CardHand
+          cards={me.hand ?? []}
+          onCardClick={onCardClick}
+          selectedCardId={selectedCard?.id ?? null}
+          shakingCardId={shakingCardId}
+          disabled={!isMyTurn || turnPhase === TurnPhase.ActionPending}
+          needsDiscard={needsDiscard}
+          onDragToBank={(card) => onPlayToBank(card.id)}
+          onDropToProperty={onDropToProperty}
+          onCreateNewSet={onCreateNewSet}
+          onDragStart={setDraggingCard}
+          onDragEnd={() => setDraggingCard(null)}
+          useSocialistTheme={useSocialistTheme}
+          fanMode={hideRedundantChrome ? "hover" : null}
+          peekResetSignal={peekResetSignal}
+        />
+      </div>
+    </div>
+  );
 
   return (
     <div
@@ -253,33 +299,15 @@ export function PlayerTurnBar({
       </div>
 
       {/* My hand */}
-      <div
-        ref={cardHandRef}
-        className={
-          hideRedundantChrome
-            ? "min-w-0 flex-1 overflow-visible"
-            : "border-t border-white/10 overflow-y-auto max-h-[40vh]"
-        }
-      >
-        <div className={hideRedundantChrome ? "px-1 pb-1" : short ? "px-2 py-1.5" : "px-3 py-4"}>
-          <CardHand
-            cards={me.hand ?? []}
-            onCardClick={onCardClick}
-            selectedCardId={selectedCard?.id ?? null}
-            shakingCardId={shakingCardId}
-            disabled={!isMyTurn || turnPhase === TurnPhase.ActionPending}
-            needsDiscard={needsDiscard}
-            onDragToBank={(card) => onPlayToBank(card.id)}
-            onDropToProperty={onDropToProperty}
-            onCreateNewSet={onCreateNewSet}
-            onDragStart={setDraggingCard}
-            onDragEnd={() => setDraggingCard(null)}
-            useSocialistTheme={useSocialistTheme}
-            fanMode={hideRedundantChrome ? "hover" : null}
-            peekResetSignal={peekResetSignal}
-          />
-        </div>
-      </div>
+      {isHandFloating ? (
+        <FloatingHandPod
+          count={me.hand?.length ?? 0}
+          isMyTurn={isMyTurn}
+          onDock={() => onHandModeChange("docked")}
+        >
+          {hand}
+        </FloatingHandPod>
+      ) : hand}
     </div>
   );
 }

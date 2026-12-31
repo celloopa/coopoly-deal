@@ -40,6 +40,7 @@ function DiscardToken({ card }: { card: Card }) {
 }
 
 interface GameTableDesktopProps {
+  floatingHand: boolean;
   summary?: React.ReactNode;
 
   waitingIds: string[];
@@ -62,6 +63,7 @@ interface GameTableDesktopProps {
 }
 
 export function GameTableDesktop({
+  floatingHand,
   waitingIds,
   gameState,
   playerId,
@@ -180,6 +182,7 @@ export function GameTableDesktop({
             >
               <div className="deal-piles" style={tight ? { gap: 0 } : undefined}>{piles}</div>
               <YourTableGrid
+                floatingHand={floatingHand}
                 tableScale={tableScale}
                 tight={tight}
                 me={me}
@@ -213,6 +216,7 @@ export function GameTableDesktop({
 // ────────────────────────────────────────────────────────────────────
 
 interface YourTableGridProps {
+  floatingHand: boolean;
   tableScale: number;
   tight: boolean;
   me: ClientPlayer;
@@ -235,6 +239,7 @@ interface YourTableGridProps {
 }
 
 function YourTableGrid({
+  floatingHand,
   tableScale,
   tight,
   me,
@@ -266,7 +271,9 @@ function YourTableGrid({
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: "minmax(0, 1fr) minmax(380px, 50%)",
+        gridTemplateColumns: floatingHand
+          ? `minmax(0, 1fr) ${Math.round(134 * tableScale)}px`
+          : "minmax(0, 1fr) minmax(380px, 50%)",
         gap: tight ? 4 : 8,
         alignItems: "center",
         minHeight: 0,

@@ -140,6 +140,19 @@ export function GameTable({
   const { theme, useSocialistTheme, setToast, tapToConfirm } = useGameStore();
   const themeData = getTheme(theme);
   const layoutMode = useLayout();
+  const [handMode, setHandMode] = useState<"auto" | "floating" | "docked">(() => {
+    try {
+      const saved = localStorage.getItem("deal-hand-mode");
+      if (saved === "floating" || saved === "docked") return saved;
+    } catch { /* Storage may be disabled. */ }
+    return "auto";
+  });
+  function changeHandMode(mode: "floating" | "docked") {
+    setHandMode(mode);
+    try {
+      localStorage.setItem("deal-hand-mode", mode);
+    } catch { /* Keep the preference for this session. */ }
+  }
   const playerRefs = useRef<(HTMLDivElement | null)[]>([]);
   const headerRef = useRef<HTMLDivElement>(null);
   const turnControlsRef = useRef<HTMLDivElement>(null);
@@ -530,6 +543,9 @@ export function GameTable({
     me?.hand?.length ?? 0,
   ].join("|");
 
+  const isHandFloating = layoutMode === "table" && (
+    handMode === "floating" || (handMode === "auto" && (me?.properties.length ?? 0) >= 4)
+  );
   const docked = layoutMode === "table" && !!me;
   const summary = <TurnSummary game={gameState} docked={docked} rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(v => !v)} />;
 
@@ -552,6 +568,8 @@ export function GameTable({
         onDropToProperty={handleDropToProperty}
         onCreateNewSet={handleCreateNewSet}
         setDraggingCard={setDraggingCard}
+        isHandFloating={isHandFloating}
+        onHandModeChange={changeHandMode}
         hideRedundantChrome={layoutMode === "table"}
         summary={docked ? summary : undefined}
         peekResetSignal={peekResetSignal}
@@ -602,6 +620,7 @@ export function GameTable({
       {/* Game area — branches on layout mode */}
       {layoutMode === "table" ? (
         <GameTableDesktop
+          floatingHand={isHandFloating}
           summary={summary}
           waitingIds={waitingIds}
           gameState={gameState}
