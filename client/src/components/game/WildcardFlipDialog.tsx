@@ -92,23 +92,8 @@ export function WildcardFlipDialog({
       height="h-auto"
       playSound={true}
     >
-      <p
-        style={{
-          color: "rgba(245,234,208,0.7)",
-          fontSize: 13,
-          marginBottom: 14,
-        }}
-      >
-        {t.game.wildcardFlipInstruction}
-      </p>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 10,
-        }}
-      >
+      <p className="mb-3 text-sm text-[var(--ink-secondary)]">{t.game.wildcardFlipInstruction}</p>
+      <div className="grid grid-cols-2 gap-2">
         {availableColors.map((color) => {
           if (color === PC.Unassigned) {
             return (

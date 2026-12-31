@@ -123,85 +123,51 @@ function getActionSubtitle(
   }
 }
 
-/**
- * Integrated property color banner: value chip on the left, name on the right,
- * sharing one row inside a single border. This is the fix for the floating
- * value-badge that previously overlapped sibling cards in fans.
- */
 function PropertyBanner({
   color,
-  value,
   name,
   fontScale = 1,
 }: {
   color: PropertyColor;
-  value: number;
   name: string;
   fontScale?: number;
 }) {
-  const bg = PROPERTY_COLOR_VAR[color];
-  const fg = PROPERTY_BAND_FG[color];
   return (
     <div
       style={{
-        background: bg,
-        color: fg,
-        padding: `${5 * fontScale}px ${7 * fontScale}px ${4 * fontScale}px`,
+        background: PROPERTY_COLOR_VAR[color],
+        color: PROPERTY_BAND_FG[color],
+        padding: `${5 * fontScale}px ${4 * fontScale}px`,
         borderBottom: "1px solid rgba(0,0,0,0.25)",
         boxShadow:
           "inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.15)",
-        display: "flex",
-        alignItems: "center",
-        gap: 4,
-        lineHeight: 1.05,
+        fontFamily: "var(--font-display)",
+        fontWeight: 700,
+        fontSize: 11.5 * fontScale,
+        lineHeight: 1.1,
+        textAlign: "center",
+        textTransform: "var(--property-name-case, none)",
+        whiteSpace: "var(--property-name-wrap, normal)",
+        overflowWrap: "anywhere",
       }}
     >
-      {value > 0 && (
-        <div
-          style={{
-            fontFamily: "var(--font-display)",
-            fontWeight: 700,
-            fontSize: 10 * fontScale,
-            letterSpacing: "0.02em",
-            padding: "1px 5px",
-            borderRadius: 4,
-            background: "rgba(0,0,0,0.32)",
-            color: "#fff",
-            flexShrink: 0,
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          ${value}M
-        </div>
-      )}
-      <div
-        style={{
-          fontFamily: "var(--font-display)",
-          fontWeight: 600,
-          fontSize: 9.5 * fontScale,
-          letterSpacing: "0.01em",
-          textTransform: "var(--property-name-case, uppercase)",
-          flex: 1,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "var(--property-name-wrap, nowrap)",
-          overflowWrap: "anywhere",
-        }}
-      >
-        {name}
-      </div>
+      {name}
     </div>
   );
 }
 
+const TABLE_CARD_MAX_SCALE = 112 / 96;
+
 function PropertyBody({
   color,
+  value,
   rents,
   setSize,
   fontScale = 1,
   useSocialistTheme = false,
 }: {
   color: PropertyColor;
+  value: number;
   rents: number[];
   setSize: number;
   fontScale?: number;
@@ -213,33 +179,36 @@ function PropertyBody({
       className="paper-grain"
       style={{
         flex: 1,
-        padding: `${8 * fontScale}px ${8 * fontScale}px ${6 * fontScale}px`,
+        padding: `${4 * fontScale}px ${7 * fontScale}px`,
         display: "flex",
         flexDirection: "column",
         background:
           "linear-gradient(180deg, var(--card-paper) 0%, var(--card-paper-2) 100%)",
       }}
     >
-      <div
-        style={{
-          fontSize: 8 * fontScale,
-          letterSpacing: "0.08em",
-          color: "var(--card-ink-soft)",
-          marginBottom: 4,
-          textAlign: "center",
-          textTransform: "uppercase",
-          fontWeight: 600,
-        }}
-      >
-        {useSocialistTheme ? t.socialist.rent : t.actions.rent}
-      </div>
+      {fontScale > TABLE_CARD_MAX_SCALE && (
+        <div
+          style={{
+            fontSize: 8 * fontScale,
+            letterSpacing: "0.08em",
+            color: "var(--card-ink-soft)",
+            lineHeight: 1.15,
+            textAlign: "center",
+            textTransform: "uppercase",
+            fontWeight: 600,
+          }}
+        >
+          {useSocialistTheme ? t.socialist.rent : t.actions.rent}
+        </div>
+      )}
       <div
         style={{
           flex: 1,
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-evenly",
-          fontSize: 9 * fontScale,
+          fontSize: 11.5 * fontScale,
+          lineHeight: 1.1,
           fontVariantNumeric: "tabular-nums",
         }}
       >
@@ -264,13 +233,26 @@ function PropertyBody({
       </div>
       <div
         style={{
-          marginTop: 5,
-          height: 3,
-          borderRadius: 2,
-          background: PROPERTY_COLOR_VAR[color],
-          boxShadow: "inset 0 1px 0 rgba(0,0,0,0.2)",
+          display: "flex",
+          alignItems: "center",
+          gap: 5,
+          marginTop: 3 * fontScale,
+          fontSize: 9.5 * fontScale,
+          lineHeight: 1.1,
+          fontVariantNumeric: "tabular-nums",
+          color: "var(--card-ink-soft)",
         }}
-      />
+      >
+        <div
+          style={{
+            flex: 1,
+            height: 3,
+            borderRadius: 2,
+            background: PROPERTY_COLOR_VAR[color],
+          }}
+        />
+        {value > 0 && <span>${value}M</span>}
+      </div>
     </div>
   );
 }
@@ -296,18 +278,102 @@ function PropertyCardContent({
     <>
       <PropertyBanner
         color={color}
-        value={card.value}
         name={name}
         fontScale={fontScale}
       />
       <PropertyBody
         color={color}
+        value={card.value}
         rents={rents}
         setSize={setSize}
         fontScale={fontScale}
         useSocialistTheme={useSocialistTheme}
       />
     </>
+  );
+}
+
+type WildcardFaceProps = {
+  color: PropertyColor;
+  fontScale: number;
+  useSocialistTheme: boolean;
+};
+
+function ColorBand({
+  color,
+  position,
+  fontScale,
+  useSocialistTheme,
+}: WildcardFaceProps & { position: "top" | "bottom" }) {
+  const { t } = useI18n();
+  return (
+    <div
+      style={{
+        background: PROPERTY_COLOR_VAR[color],
+        color: PROPERTY_BAND_FG[color],
+        padding: `${4 * fontScale}px ${3 * fontScale}px`,
+        fontFamily: "var(--font-display)",
+        fontSize: 10.5 * fontScale,
+        fontWeight: 700,
+        letterSpacing: "0.05em",
+        textTransform: "uppercase",
+        textAlign: "center",
+        lineHeight: 1.1,
+        overflowWrap: "anywhere",
+        boxShadow:
+          position === "top"
+            ? "inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.18)"
+            : "inset 0 1px 0 rgba(0,0,0,0.18), inset 0 -1px 0 rgba(255,255,255,0.18)",
+      }}
+    >
+      {getPropertyColorLabel(t, color, useSocialistTheme)}
+    </div>
+  );
+}
+
+function WildcardRentLadder({
+  color,
+  fontScale,
+  active,
+}: Pick<WildcardFaceProps, "color" | "fontScale"> & { active: boolean }) {
+  const rents = RENT_VALUES[color];
+  return (
+    <div
+      className="paper-grain"
+      style={{
+        flex: 1,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-evenly",
+        paddingInline: 12 * fontScale,
+        fontFamily: "var(--font-mono)",
+        fontSize: (rents.length === 4 ? 10 : 11) * fontScale,
+        fontVariantNumeric: "tabular-nums",
+        lineHeight: 1.1,
+        whiteSpace: "nowrap",
+        opacity: active ? 1 : 0.78,
+      }}
+    >
+      {rents.map((rent, i) => (
+        <div
+          key={i}
+          style={{ display: "flex", alignItems: "center", gap: 4 * fontScale }}
+        >
+          <span style={{ color: "var(--card-ink-soft)" }}>
+            {i + 1}
+            {i + 1 === SET_SIZE[color] && "★"}
+          </span>
+          <span
+            style={{
+              flex: 1,
+              borderBottom: "1px dotted currentColor",
+              opacity: 0.2,
+            }}
+          />
+          <strong>${rent}M</strong>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -406,166 +472,36 @@ function WildcardPropertyContent({
     );
   }
 
-  // 2-color wildcard. The "active" (top-of-stack) color goes on top
-  // right-side up; the inactive color is on the bottom rotated 180°
-  // so flipping the card brings it right-side up.
-  //
-  // The body shows BOTH rent tables side-by-side: the active color's
-  // rents on the right (right-side up) and the inactive color's
-  // rents on the left (rotated 180°). When the player physically
-  // flips the card, the previously-left rent table is now on the
-  // right and right-side up — the layout reads symmetrically from
-  // either orientation, mirroring the printed real-life card.
-  const c1 = colors[0] ?? PropertyColor.Brown;
-  const c2 = colors[1] ?? PropertyColor.Brown;
-  const top = orientation === "bottom" ? c2 : c1;
-  const bot = orientation === "bottom" ? c1 : c2;
-  const ColorBand = ({ color, position }: { color: PropertyColor; position: "top" | "bottom" }) => (
-    <div
-      style={{
-        background: PROPERTY_COLOR_VAR[color],
-        color: PROPERTY_BAND_FG[color],
-        padding: `${4 * fontScale}px ${7 * fontScale}px`,
-        fontFamily: "var(--font-display)",
-        fontSize: 9 * fontScale,
-        fontWeight: 700,
-        letterSpacing: "0.05em",
-        textTransform: "uppercase",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        boxShadow:
-          position === "top"
-            ? "inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.18)"
-            : "inset 0 1px 0 rgba(0,0,0,0.18), inset 0 -1px 0 rgba(255,255,255,0.18)",
-        transform: position === "bottom" ? "rotate(180deg)" : undefined,
-      }}
-    >
-      <span
-        style={{
-          background: "rgba(0,0,0,0.3)",
-          padding: "0 4px",
-          borderRadius: 3,
-          fontVariantNumeric: "tabular-nums",
-        }}
-      >
-        ${card.value}M
-      </span>
-      <span>
-        {getPropertyColorLabel(t, color, useSocialistTheme).toUpperCase()}
-      </span>
-    </div>
-  );
-
-  // Mini rent column. Used twice — once right-side up (active/top
-  // color), once rotated 180° (inactive/bottom color). Compact: shows
-  // the rent ladder with a tiny "RENT" label and a colored stripe
-  // matching the column's color.
-  const RentColumn = ({
-    color,
-    rotated,
-  }: {
-    color: PropertyColor;
-    rotated: boolean;
-  }) => {
-    const rents = RENT_VALUES[color] ?? [];
-    const setSize = SET_SIZE[color] ?? rents.length;
-    return (
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: "flex",
-          flexDirection: "column",
-          padding: `${4 * fontScale}px ${5 * fontScale}px`,
-          transform: rotated ? "rotate(180deg)" : undefined,
-        }}
-      >
-        <div
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 6.5 * fontScale,
-            letterSpacing: "0.08em",
-            color: "var(--card-ink-soft)",
-            textAlign: "center",
-            textTransform: "uppercase",
-            fontWeight: 700,
-            marginBottom: 2 * fontScale,
-          }}
-        >
-          {useSocialistTheme ? t.socialist.rent : t.actions.rent}
-        </div>
-        <div
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-evenly",
-            fontSize: 7.5 * fontScale,
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {rents.map((rent, i) => (
-            <div
-              key={i}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                borderBottom:
-                  i < rents.length - 1
-                    ? "1px dotted rgba(0,0,0,0.15)"
-                    : "none",
-                padding: "0.5px 1px",
-                lineHeight: 1.1,
-              }}
-            >
-              <span style={{ color: "var(--card-ink-soft)" }}>
-                {i + 1}
-                {i + 1 === setSize ? "★" : ""}
-              </span>
-              <span style={{ fontWeight: 600, color: "var(--card-ink)" }}>
-                ${rent}
-              </span>
-            </div>
-          ))}
-        </div>
-        {/* Color stripe to anchor each column to its color. */}
-        <div
-          style={{
-            marginTop: 3,
-            height: 2,
-            borderRadius: 1,
-            background: PROPERTY_COLOR_VAR[color],
-            boxShadow: "inset 0 1px 0 rgba(0,0,0,0.2)",
-          }}
-        />
-      </div>
-    );
-  };
+  const [first = PropertyColor.Brown, second = PropertyColor.Brown] = colors;
+  const activeColor = orientation === "bottom" ? second : first;
+  const otherColor = orientation === "bottom" ? first : second;
+  const faceProps = { fontScale, useSocialistTheme };
+  const label = t.cardFaces.wildcard;
 
   return (
     <>
-      <ColorBand color={top} position="top" />
+      <ColorBand {...faceProps} color={activeColor} position="top" />
+      <WildcardRentLadder color={activeColor} fontScale={fontScale} active />
       <div
-        className="paper-grain"
         style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "row",
-          alignItems: "stretch",
-          background: "var(--card-paper)",
-          // Hairline divider between the two columns.
-          backgroundImage:
-            "linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(0,0,0,0.12) calc(50% - 0.5px), rgba(0,0,0,0.12) calc(50% + 0.5px), transparent calc(50% + 0.5px))",
+          textAlign: "center",
+          paddingBlock: 2 * fontScale,
+          background: "rgba(0,0,0,0.05)",
+          color: "var(--card-ink-soft)",
+          fontFamily: "var(--font-mono)",
+          fontSize: 9.5 * fontScale,
+          fontWeight: 600,
+          lineHeight: 1.1,
+          fontVariantNumeric: "tabular-nums",
         }}
       >
-        {/* Inactive color rents on the LEFT, rotated 180° so they read
-            correctly when the card is flipped. */}
-        <RentColumn color={bot} rotated />
-        {/* Active color rents on the RIGHT, right-side up. */}
-        <RentColumn color={top} rotated={false} />
+        {label === "WILDCARD" ? "WILD" : label}
+        {card.value > 0 && (
+          <span style={{ whiteSpace: "nowrap" }}> · ${card.value}M</span>
+        )}
       </div>
-      <ColorBand color={bot} position="bottom" />
+      <WildcardRentLadder color={otherColor} fontScale={fontScale} active={false} />
+      <ColorBand {...faceProps} color={otherColor} position="bottom" />
     </>
   );
 }
@@ -1002,14 +938,6 @@ export function GameCard({
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
-          // NB: the outer card stays right-side-up at all orientations.
-          // For 2-color wildcards, WildcardPropertyContent reorders the
-          // top/bot color bands based on `orientation`, and only the
-          // inactive (bottom) band is rotated 180° internally so it
-          // reads correctly when the card is physically flipped.
-          // Earlier this rotated the WHOLE card when orientation ===
-          // "bottom" — which conflicted with the band reorder and net-
-          // resulted in the INACTIVE color appearing visually on top.
           boxShadow: selected
             ? `0 0 0 3px var(--accent, #f0c14a), ${liftedShadow}`
             : baseShadow,

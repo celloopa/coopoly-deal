@@ -1,32 +1,46 @@
 // GameTableDesktop — around-the-table layout for ≥1024px viewports.
-// Opponents share a grid. Selecting a seat opens the swipeable carousel
-// of boards center-left, deck+discard live center-right, and "you"
-// pin to the bottom in a gold platter.
+// Scroll opponent columns independently of the history and hand.
 
-import { OpponentView } from "./OpponentTables";
-import { useRef } from "react";
+import { CardPreview } from "./BankGroup";
+import { OpponentTables, OpponentView } from "./OpponentTables";
+import { useEffect, useRef } from "react";
 import type {
   ClientGameState,
   Card,
   PropertyColor,
   ClientPlayer,
 } from "../../../types/game";
-import {
-  OpponentRail,
-  PlayerCrest,
-} from "./Chrome";
+import { OpponentRail } from "./Chrome";
 import { useI18n } from "../../../i18n";
-import { fmt } from "../../../i18n/format";
 import { CardStack } from "./TableObjects";
-import { PlayerBoard, completeSetsCount } from "./PlayerBoard";
-import { GameCard } from "../../cards/GameCard";
-import { OpponentCarousel } from "./OpponentCarousel";
+import { PlayerBoard } from "./PlayerBoard";
+import { Banknote, Building2, Zap } from "lucide-react";
+import { CardType, PROPERTY_COLOR_HEX } from "../../../types/game";
 import {
   useGameTableState,
   makePlayerBoardHandlers,
 } from "./useGameTableState";
 
+function DiscardToken({ card }: { card: Card }) {
+  const money = card.type === CardType.Money;
+  const property = card.type === CardType.Property || card.type === CardType.PropertyWildcard;
+  const Icon = money ? Banknote : property ? Building2 : Zap;
+  return (
+    <span className="flex size-full flex-col items-center overflow-hidden rounded-(--r-card) border border-black/30 bg-amber-50 text-slate-950">
+      <span className={`flex h-3 w-full ${money ? "bg-emerald-500" : "bg-amber-400"}`}>
+        {card.colors?.map((color) => (
+          <span key={color} className="flex-1" style={{ background: PROPERTY_COLOR_HEX[color] }} />
+        ))}
+      </span>
+      <Icon className="mt-1" size={20} aria-hidden />
+      <span className="font-mono text-xs font-bold leading-5">${card.value}M</span>
+    </span>
+  );
+}
+
 interface GameTableDesktopProps {
+  summary?: React.ReactNode;
+
   waitingIds: string[];
   gameState: ClientGameState;
   playerId: string;
@@ -64,17 +78,14 @@ export function GameTableDesktop({
   const {
     me,
     opponents,
-    overview,
-    toggleOverview,
-    focusPlayer,
-    activeOppId,
-    setActiveOppId,
-    activeOpp,
+    visibleOpponents,
+    selectedOppIds,
+    isAllSelected,
+    selectAll,
+    togglePlayer,
     seatPlayers,
     myPosition,
     nextId,
-    activeOppStats,
-    allowDuplicateSets,
     deckCount,
     discardCount,
     topDiscard,
@@ -82,23 +93,39 @@ export function GameTableDesktop({
     setToast,
   } = useGameTableState(gameState, playerId);
 
-
-  const turnOwnerId = gameState.turn?.playerId;
-
-  const myCompleteSets = me ? completeSetsCount(me, allowDuplicateSets) : 0;
-  const myMoney = me ? me.bank.reduce((s, c) => s + c.value, 0) : 0;
-  const myHandCount = me?.hand?.length ?? 0;
-
-  // ───────── Layout heights ─────────
-  // top bar (56) → opp rail (78) at top:64 → center grid → bottom platter
-  const TOP_BAR_HEIGHT = 56;
-  const OPP_RAIL_HEIGHT = 78;
-  const OPP_RAIL_TOP = TOP_BAR_HEIGHT + 8; // 64
-  const CENTER_TOP = OPP_RAIL_TOP + OPP_RAIL_HEIGHT + 16; // 158
-  // Gold platter needs room for: crest+caption row (~32) + 8 gap + your-sets
-  // row (260 at scale 1.0) AND/OR the hand (218 fan height + 36 turn info).
-  // ~440 keeps the hand from clipping while letting sets reach scale=1.0.
-  const BOTTOM_RESERVE = 440;
+  const bottom = me ? 148 : 80;
+  useEffect(() => {
+    function magnify(event: KeyboardEvent) {
+      if (event.key !== "Alt" || event.repeat) return;
+      const down = event.type === "keydown";
+      document.body.toggleAttribute("data-deal-zoom", down);
+      if (down) {
+        const card = document.querySelector<HTMLElement>("[data-inspect-card]:hover");
+        card?.dispatchEvent(new PointerEvent("pointermove", {bubbles:true,altKey:true,pointerType:"mouse"}));
+      }
+    }
+    const clear = () => document.body.removeAttribute("data-deal-zoom");
+    window.addEventListener("keydown", magnify);
+    window.addEventListener("keyup", magnify);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("keydown", magnify);
+      window.removeEventListener("keyup", magnify);
+      window.removeEventListener("blur", clear);
+      clear();
+    };
+  }, []);
+  const piles = <>
+    <CardStack depth={3} width={34} height={51} faceDown />
+    <span className="flex w-full justify-center gap-0.5 text-[10px] leading-3 tabular-nums text-(--ink-muted)"><span className="truncate" title={t.game.deck}>{t.game.deck}</span>{deckCount}</span>
+    <CardPreview owner={t.game.table} cards={[...(gameState.discardPile ?? [])].reverse()}
+      label={t.game.discardPile} heading={t.game.discardPile}>
+      <CardStack depth={discardCount ? 2 : 1} width={34} height={51}>
+        {topDiscard && <DiscardToken card={topDiscard} />}
+      </CardStack>
+    </CardPreview>
+    <span className="flex w-full justify-center gap-0.5 text-[10px] leading-3 tabular-nums text-(--ink-muted)"><span className="truncate" title={t.game.discardPile}>{t.game.discardPile}</span>{discardCount}</span>
+  </>;
 
   return (
     <>
@@ -106,329 +133,62 @@ export function GameTableDesktop({
       <div
         style={{
           position: "absolute",
-          top: OPP_RAIL_TOP,
-          left: 0,
-          right: 0,
-          zIndex: 6,
-          height: OPP_RAIL_HEIGHT,
+          top: 0,
+          left: 255,
+          right: 260,
+          zIndex: 31,
+          height: 56,
         }}
       >
         <OpponentRail
-          players={seatPlayers} myPosition={myPosition}
-          activeId={activeOppId}
-          onSelect={focusPlayer}
-          onScrollLeft={() => {
-            if (!seatPlayers.length) return;
-            const idx = seatPlayers.findIndex((p) => p.id === activeOppId);
-            const prev =
-              seatPlayers[
-                (idx - 1 + seatPlayers.length) % seatPlayers.length
-              ];
-            focusPlayer(prev.id);
-          }}
-          onScrollRight={() => {
-            if (!seatPlayers.length) return;
-            const idx = seatPlayers.findIndex((p) => p.id === activeOppId);
-            const next = seatPlayers[(idx + 1) % seatPlayers.length];
-            focusPlayer(next.id);
-          }}
+          players={seatPlayers}
+          myPosition={myPosition}
+          selectedOppIds={selectedOppIds}
+          isAllSelected={isAllSelected}
+          onSelectAll={selectAll}
+          onSelect={togglePlayer}
         />
       </div>
 
-      {/* Active opponent's table + deck/discard rail */}
-      <div
-        style={{
-          position: "absolute",
-          top: CENTER_TOP,
-          left: 36,
-          right: 36,
-          bottom: BOTTOM_RESERVE,
-          display: "grid",
-          gridTemplateColumns: "1fr 200px",
-          gap: 16,
-          zIndex: 4,
-          minHeight: 0,
-        }}
-      >
-        <div
-          data-table-panel
-          style={{
-            padding: "14px 20px 10px",
-            borderRadius: 14,
-            background: "rgba(0,0,0,0.2)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
-            minWidth: 0,
-            display: "flex",
-            flexDirection: "column",
-            overflow: "hidden",
-          }}
-        >
-          <OpponentView waitingIds={waitingIds} nextId={nextId} players={opponents} overview={overview} toggle={toggleOverview}
-            highlight={gameState.turn?.playerId} focusPlayer={focusPlayer}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "baseline",
-                marginBottom: 6,
-                flexShrink: 0,
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 10,
-                  color: "rgba(245,234,208,0.55)",
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                }}
-              >
-                {activeOpp ? fmt(t.ui.playersTable, { name: activeOpp.name, table: t.game.table.toLowerCase() }) : t.ui.noOpponent}
-                {turnOwnerId === activeOppId && " · in play"}
-                {activeOppStats &&
-                  activeOppStats.setsToWin > 0 &&
-                  activeOppStats.setsToWin <= 1 &&
-                  " · 1 set from win"}
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                {activeOppStats && (
-                  <div
-                    style={{
-                      fontFamily: "var(--font-mono)",
-                      fontSize: 10,
-                      color: "rgba(245,234,208,0.4)",
-                    }}
-                  >
-                    {activeOppStats.complete} complete ·{" "}
-                    {activeOppStats.partial} partial ·{" "}
-                    {activeOppStats.handCount} cards in hand
-                  </div>
-                )}
-                {opponents.length > 1 && (
-                  <div
-                    style={{
-                      fontFamily: "var(--font-mono)",
-                      fontSize: 9,
-                      color: "rgba(245,234,208,0.3)",
-                      letterSpacing: "0.08em",
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    {t.ui.scrollToSwitch}
-                  </div>
-                )}
-              </div>
-            </div>
-            <OpponentCarousel
-              opponents={opponents}
-              activeOppId={activeOppId}
-              onActiveChange={setActiveOppId}
-              gameState={gameState}
-              draggingCard={draggingCard}
+      <div className="flex flex-1 flex-col min-h-0 pt-[56px] relative z-[4]">
+        <div data-table-panel className="flex-1 min-h-0 flex flex-col px-1.5 pb-1.5 pt-1 overflow-hidden">
+          <OpponentView desktop players={opponents} waitingIds={waitingIds}>
+            <OpponentTables lanes
+              players={visibleOpponents}
+              waitingIds={waitingIds}
+              nextId={nextId}
+              highlight={gameState.turn?.playerId}
             />
           </OpponentView>
         </div>
-
-        {/* Deck + Discard rail */}
-        <div
-          data-table-panel
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            padding: "10px 12px",
-            borderRadius: 14,
-            background: "rgba(0,0,0,0.28)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
-            minHeight: 0,
-            overflow: "hidden",
-          }}
-        >
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 9,
-              color: "rgba(245,234,208,0.55)",
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              flexShrink: 0,
-            }}
-          >
-            {t.game.table}
-          </div>
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 8,
-              justifyContent: "space-evenly",
-              minHeight: 0,
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 4,
-                flexShrink: 1,
-                minHeight: 0,
-              }}
-            >
-              <CardStack
-                depth={Math.min(5, Math.max(2, Math.round(deckCount / 18)))}
-                width={72}
-                height={98}
-                faceDown
-              />
-              <div
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 10,
-                  color: "rgba(245,234,208,0.7)",
-                  letterSpacing: "0.1em",
-                  flexShrink: 0,
-                }}
-              >
-                <span style={{ opacity: 0.65 }}>{t.game.deck}</span>{" "}
-                <span
-                  style={{ fontWeight: 700, color: "var(--accent, #f0c14a)" }}
-                >
-                  {deckCount}
-                </span>
-              </div>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 4,
-                flexShrink: 1,
-                minHeight: 0,
-              }}
-            >
-              <CardStack
-                depth={Math.min(3, Math.max(1, Math.round(discardCount / 2)))}
-                width={72}
-                height={98}
-              >
-                {topDiscard ? (
-                  <GameCard card={topDiscard} width={72} disableHover />
-                ) : null}
-              </CardStack>
-              <div
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 10,
-                  color: "rgba(245,234,208,0.7)",
-                  letterSpacing: "0.1em",
-                  flexShrink: 0,
-                }}
-              >
-                <span style={{ opacity: 0.65 }}>{t.game.discardPile}</span>{" "}
-                <span
-                  style={{ fontWeight: 700, color: "var(--accent, #f0c14a)" }}
-                >
-                  {discardCount}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Your area — pinned bottom, gold platter */}
-      {me && (
-        <div
-          data-platter
-          style={{
-            position: "absolute",
-            bottom: 18,
-            left: 18,
-            right: 18,
-            padding: "12px 18px 8px",
-            borderRadius: 18,
-            background:
-              "linear-gradient(180deg, rgba(196,154,82,0.22) 0%, rgba(132,94,42,0.30) 45%, rgba(68,44,18,0.38) 100%)",
-            boxShadow:
-              "inset 0 1px 0 rgba(255,228,176,0.20), inset 0 -1px 0 rgba(0,0,0,0.32), inset 0 0 0 1px rgba(212,168,96,0.16), 0 2px 0 rgba(0,0,0,0.45), 0 12px 28px -10px rgba(0,0,0,0.65)",
-            zIndex: 8,
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-            maxHeight: BOTTOM_RESERVE - 36,
-            overflow: "visible",
-          }}
-        >
-          {/* Crest + turn pill row */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexShrink: 0,
-            }}
-          >
-            <PlayerCrest
-              name={me.name}
-              initial={me.name[0]?.toUpperCase() ?? "?"}
-              color="var(--accent, #f0c14a)"
-              sets={myCompleteSets}
-              totalSetsNeeded={gameState.settings.setsToWin}
-              money={myMoney}
-              handCount={myHandCount}
-              isYou
-              active={isMyTurn}
+        {!me && <div className="flex h-20 shrink-0 items-center justify-center gap-4">{piles}</div>}
+        {me && (
+          <div data-platter data-deal-player={me.id} className="deal-dashboard" style={{ height: bottom }}>
+            <div className="deal-piles">{piles}</div>
+            <YourTableGrid
+              me={me}
+              settings={gameState.settings}
+              isMyTurn={isMyTurn}
+              draggingCard={draggingCard}
+              onPlayToBank={onPlayToBank}
+              onPlayToProperty={onPlayToProperty}
+              onPlayAction={onPlayAction}
+              onRainbowDrop={onRainbowDrop}
+              onWildcardClick={onWildcardClick}
+              onRearrangeProperty={onRearrangeProperty}
+              setDraggingCard={setDraggingCard}
+              setToast={setToast}
+              bottomBar={bottomBar}
             />
-            <div
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 9,
-                color: "rgba(245,234,208,0.55)",
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-              }}
-            >
-              {fmt(t.ui.yourSetsCompleteBank, { n: myCompleteSets })}
-            </div>
           </div>
-
-          {/* Sets+bank row + hand placeholder.
-              Hand is fixed-ish (the HoverFanHand naturally fits 7-12 cards
-              in ~620px); sets+bank get every other px on the left. */}
-          <YourTableGrid
-            me={me}
-            settings={gameState.settings}
-            isMyTurn={isMyTurn}
-            draggingCard={draggingCard}
-            onPlayToBank={onPlayToBank}
-            onPlayToProperty={onPlayToProperty}
-            onPlayAction={onPlayAction}
-            onRainbowDrop={onRainbowDrop}
-            onWildcardClick={onWildcardClick}
-            onRearrangeProperty={onRearrangeProperty}
-            setDraggingCard={setDraggingCard}
-            setToast={setToast}
-            bottomBar={bottomBar}
-          />
-        </div>
-      )}
+        )}
+      </div>
     </>
   );
 }
 
 // ────────────────────────────────────────────────────────────────────
-// YourTableGrid — the sets+bank | hand split inside the gold platter.
+// YourTableGrid — the sets+bank | hand split inside the player tray.
 // Pulled out so a ResizeObserver can measure the actual sets-column
 // width and pass it through to PropertySetsRow as maxWidth — without
 // that the grid was capping everything at a fixed 420px even on a
@@ -463,7 +223,7 @@ function YourTableGrid({
   onPlayToBank,
   onPlayToProperty,
   onPlayAction,
-  onRainbowDrop: _onRainbowDrop,
+
   onWildcardClick,
   onRearrangeProperty,
   setDraggingCard,
@@ -485,12 +245,9 @@ function YourTableGrid({
     <div
       style={{
         display: "grid",
-        // Hand needs ~620px to fit 7-12 cards in HoverFanHand without
-        // crushing them. Sets+bank gets the rest; on wide screens that's
-        // 700-800px, plenty for 6+ stacks at scale 1.0.
-        gridTemplateColumns: "1fr 620px",
-        gap: 16,
-        alignItems: "flex-start",
+        gridTemplateColumns: "minmax(0, 1fr) minmax(380px, 50%)",
+        gap: 8,
+        alignItems: "center",
         minHeight: 0,
         flex: 1,
       }}
@@ -499,13 +256,13 @@ function YourTableGrid({
         ref={setsColRef}
         style={{
           minWidth: 0,
-          maxHeight: 320,
           overflowX: "auto",
-          overflowY: "hidden",
+          overflowY: "auto",
           alignSelf: "stretch",
           display: "flex",
           alignItems: "center",
-          padding: "8px 4px",
+          padding: "0 2px",
+          height: 138,
         }}
         className="scrollbar-hide"
       >
@@ -525,10 +282,8 @@ function YourTableGrid({
           minWidth: 0,
           display: "flex",
           flexDirection: "column",
-          borderRadius: 14,
-          background: "rgba(0,0,0,0.12)",
-          boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.04)",
-          overflow: "hidden",
+          borderLeft: "1px solid var(--deal-divider)",
+          paddingLeft: 8,
         }}
       >
         {bottomBar}

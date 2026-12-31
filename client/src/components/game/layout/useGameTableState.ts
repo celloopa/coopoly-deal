@@ -22,6 +22,11 @@ export interface GameTableState {
   nextId?: string;
   /** All opponents */
   opponents: ReturnType<typeof useActiveOpponent>["opponents"];
+  selectedOppIds: string[];
+  visibleOpponents: GameTableState["opponents"];
+  isAllSelected: boolean;
+  togglePlayer: (id: string) => void;
+  selectAll: () => void;
   overview: boolean;
   toggleOverview: () => void;
   focusPlayer: (id: string) => void;
@@ -62,10 +67,31 @@ export function useGameTableState(
 ): GameTableState {
   const { opponents, activeOppId, setActiveOppId, activeOpp, ordered } =
     useActiveOpponent(gameState, playerId);
-  const [overview, setOverview] = useState(opponents.length > 1);
+  const [selection, setSelection] = useState<string[]>([]);
+  const liveIds = new Set(opponents.filter(p => p.connected).map(p => p.id));
+  function normalize(ids: string[]) {
+    const live = ids.filter(id => liveIds.has(id));
+    return live.length === liveIds.size ? [] : live;
+  }
+  const selectedOppIds = normalize(selection);
+  // Drop departed seats permanently, even if they reconnect later.
+  if (selection.length !== selectedOppIds.length) setSelection(selectedOppIds);
+  const isAllSelected = selectedOppIds.length === 0;
+  const visibleOpponents = isAllSelected
+    ? opponents
+    : opponents.filter(p => selectedOppIds.includes(p.id));
+  function selectAll() {
+    setSelection([]);
+  }
+  function togglePlayer(id: string) {
+    if (!liveIds.has(id)) return;
+    setSelection(ids => normalize(ids.includes(id)
+      ? ids.filter(other => other !== id)
+      : [...ids, id]));
+  }
   function focusPlayer(id: string) {
     setActiveOppId(id);
-    setOverview(false);
+    setSelection(normalize([id]));
   }
   const me = gameState.players.find((p) => p.id === playerId);
   const allowDuplicateSets = !!gameState.settings.allowDuplicateSets;
@@ -106,8 +132,13 @@ export function useGameTableState(
     myPosition: ordered.findIndex(p => p.id === playerId && p.connected),
     nextId: ordered[1]?.connected ? ordered[1].id : undefined,
     opponents,
-    overview,
-    toggleOverview: () => setOverview(value => !value),
+    selectedOppIds,
+    visibleOpponents,
+    isAllSelected,
+    togglePlayer,
+    selectAll,
+    overview: true,
+    toggleOverview: selectAll,
     focusPlayer,
     activeOppId,
     setActiveOppId,

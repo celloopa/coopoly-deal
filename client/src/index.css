@@ -211,26 +211,30 @@
   --accent: #f0c14a;
 }
 
-/* Soviet platter — red velvet instead of the default gold */
-.felt-soviet [data-platter] {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(180, 30, 30, 0.22) 0%,
-      rgba(120, 18, 18, 0.30) 50%,
-      rgba(60, 8, 8, 0.38) 100%
-    ) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(232, 200, 64, 0.12),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
-    inset 0 0 0 1px rgba(200, 50, 50, 0.22),
-    0 2px 0 rgba(0, 0, 0, 0.45),
-    0 12px 28px -10px rgba(0, 0, 0, 0.65) !important;
-}
+/* ============================================================
+   Consolidated playable surface tokens (all 10 felt themes)
+   Derived from --felt / --felt-2 / --accent so every surface
+   (player dashboard, opponent lanes, popovers, dialogs, settings)
+   shares one cohesive material, hairline, and ink hierarchy.
+   ============================================================ */
 
-/* Soviet opponent/table panels — subtle red tint */
-.felt-soviet [data-table-panel] {
-  background: rgba(60, 10, 10, 0.28) !important;
+.felt-surface,
+:root {
+  --surface-tray: color-mix(in oklab, var(--felt-2, #0e2a1f) 76%, #070b09);
+  --surface-tray-elevated: color-mix(in oklab, var(--felt, #1c4634) 30%, #0b110f);
+  --surface-popover: color-mix(in oklab, var(--felt-2, #0e2a1f) 56%, #0b0e0d);
+  --surface-inset: rgba(0, 0, 0, 0.28);
+  --surface-hairline: rgba(245, 234, 208, 0.11);
+  --surface-hairline-strong: rgba(245, 234, 208, 0.22);
+  --surface-hover: rgba(245, 234, 208, 0.06);
+
+  --ink-primary: #f5ead0;
+  --ink-secondary: rgba(245, 234, 208, 0.72);
+  --ink-muted: rgba(245, 234, 208, 0.46);
+  --ink-money: #8ee8be;
+  --ink-rent: #f5d883;
+
+  --deal-divider: var(--surface-hairline);
 }
 
 /* Felt surface — vignette + grain + leather frame */
@@ -269,15 +273,13 @@
   pointer-events: none;
   z-index: 1;
 }
-/* Lift static children above the noise + vignette pseudos, but DON'T override
-   position: fixed on corner buttons (Rules, Music, Settings...). The .fixed
-   class is Tailwind's position:fixed; .absolute is position:absolute. */
+/* Lift static children above the noise + vignette pseudos without overriding
+   z-index of layout shells or modals. */
 .felt-surface > *:not(.fixed):not(.absolute) {
   position: relative;
   z-index: 2;
 }
-.felt-surface > .fixed,
-.felt-surface > .absolute {
+.felt-surface > .fixed {
   z-index: 50;
 }
 
@@ -628,4 +630,85 @@ a img,
 
 dialog[open] {
   animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ============================================================
+   Consolidated playable surface primitives
+   ============================================================ */
+
+.deal-surface-tray {
+  background: var(--surface-tray);
+  border-top: 1px solid var(--surface-hairline);
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.deal-surface-card {
+  background: var(--surface-tray-elevated);
+  border: 1px solid var(--surface-hairline);
+  border-radius: var(--r-panel);
+  color: var(--ink-primary);
+}
+
+.deal-surface-popover {
+  background: var(--surface-popover);
+  border: 1px solid var(--surface-hairline-strong);
+  box-shadow: var(--sh-panel);
+  color: var(--ink-primary);
+}
+
+.deal-surface-inset {
+  background: var(--surface-inset);
+  border: 1px solid var(--surface-hairline);
+  border-radius: var(--r-button);
+}
+
+/* T3-inspired grouped settings surface */
+.deal-settings-group {
+  background: var(--surface-tray-elevated);
+  border: 1px solid var(--surface-hairline);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.deal-settings-group > .deal-settings-row + .deal-settings-row {
+  border-top: 1px solid var(--surface-hairline);
+}
+
+.deal-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 14px;
+}
+
+/* Desktop player dashboard anchored cleanly in flex/grid flow (no overlap hacks) */
+.deal-dashboard {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  padding: 4px 8px;
+  overflow: visible;
+  gap: 6px;
+  background: var(--surface-tray);
+  border-top: 1px solid var(--surface-hairline);
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.deal-piles {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-right: 1px solid var(--surface-hairline);
+  height: 100%;
+}
+
+.deal-dashboard [data-hand-slot] {
+  transform-origin: bottom center;
 }

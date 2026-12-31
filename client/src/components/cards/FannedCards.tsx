@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import type { Card } from "../../types/game";
 import { GameCard, CardBack } from "./GameCard";
 import { useHaptics } from "../../hooks/useHaptics";
-import { useI18n } from "../../i18n";
 import {
   findDropZoneAt,
   setActiveDropZone,
@@ -45,17 +44,10 @@ export function FannedCards({
   const [isHovered, setIsHovered] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [collapseTimeout, setCollapseTimeout] = useState<number | null>(null);
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [isTouchDevice] = useState(() => typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0));
 
   const cardCount = cards.length;
   const visibleCount = Math.min(cardCount, maxVisible);
-
-  // Detect touch device
-  useEffect(() => {
-    setIsTouchDevice(
-      "ontouchstart" in window || navigator.maxTouchPoints > 0,
-    );
-  }, []);
 
   // Card dimensions (aspect ratio 2:3)
   const CARD_WIDTH = targetCardWidth;
@@ -201,7 +193,7 @@ export function FannedCards({
 // HoverFanHand — desktop hand display.
 // Cards arc-fan along the bottom. As the cursor moves over the rail,
 // the nearest card is "peeked": lifted, un-rotated, vertically centered
-// in the fan. Non-peeked neighbors slide aside to make room.
+// in the fan. Neighboring cards stay in place.
 // Spread is dynamic — more cards = tighter spacing — so the whole fan
 // always fits within its container at any count.
 // ────────────────────────────────────────────────────────────────────
@@ -245,29 +237,42 @@ export function HoverFanHand({
   items,
   spread = null,
   selectedId = null,
-  cardWidth = 116,
-  cardHeight = 174,
+  cardWidth: sourceWidth = 116,
+  cardHeight: sourceHeight = 174,
   peekedDefault = null,
   resetSignal = null,
 }: HoverFanHandProps) {
   const n = items.length;
   const mid = (n - 1) / 2;
   const railRef = useRef<HTMLDivElement>(null);
-  const [hovered, setHovered] = useState<number | null>(peekedDefault);
-
-  useEffect(() => {
+  // Peeking only changes paint. Keep React and the other cards out of the pointer path.
+  const raised = useRef<HTMLElement | null>(null);
+  function setHovered(index: number | null) {
+    const next = index == null ? null : railRef.current?.children.item(index) as HTMLElement | null;
+    if (next === raised.current) return;
+    if (raised.current) {
+      raised.current.removeAttribute("data-peeking");
+    }
+    raised.current = next;
+    if (next) {
+      next.setAttribute("data-peeking", "");
+    }
+  }
+  useLayoutEffect(() => {
     setHovered(peekedDefault);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate: only react to resetSignal
-  }, [resetSignal]);
+  }, [resetSignal, peekedDefault, n]);
   const [railW, setRailW] = useState(700);
 
-  const fanHeight = cardHeight + 44;
+  // CardHand supplies pre-rendered faces. Size only the in-tray copies.
+  const cardWidth = Math.min(80, sourceWidth);
+  const faceScale = cardWidth / sourceWidth;
+  const fanHeight = Math.round(sourceHeight * faceScale) + 14;
 
   // Measure rail width via ResizeObserver so the fan fits at any container size.
   useLayoutEffect(() => {
     const el = railRef.current;
     if (!el) return;
-    const measure = () => setRailW(el.getBoundingClientRect().width || 700);
+    const measure = () => setRailW(el.clientWidth || 700);
     measure();
     if (typeof ResizeObserver !== "undefined") {
       const ro = new ResizeObserver(measure);
@@ -278,90 +283,83 @@ export function HoverFanHand({
     return () => window.removeEventListener("resize", measure);
   }, []);
 
-  const sideMargin = 12;
+  const sideMargin = 7;
   const effective = Math.max(240, railW - 2 * sideMargin);
-  const pushHeadroom = Math.min(cardWidth * 0.45, effective * 0.12);
-  const fitSpread =
-    n <= 1 ? 0 : (effective - cardWidth - pushHeadroom * 2) / (n - 1);
-  const fallbackSpread = Math.max(34, 96 - n * 5);
-  const requested = spread != null ? spread : fallbackSpread;
-  const baseSpread = Math.max(20, Math.min(requested, fitSpread));
-  const tiltStep = 2.2;
-  const minPush = Math.max(0, cardWidth * 0.3 - baseSpread + 8);
-  const pushAmount = Math.max(minPush, Math.min(baseSpread * 0.9 + 12, pushHeadroom));
-  const cardLift = (fanHeight - cardHeight) / 2 + 6;
+  const fitSpread = (effective - cardWidth) / Math.max(1, n - 1);
+  const step = cardWidth * Math.min(0.6, 3.24 / Math.max(1, n - 1));
+  const baseSpread = Math.max(15, Math.min(spread ?? step, fitSpread));
+  const maxAngle = Math.min(5, mid * 2);
+  const centerX = railW - sideMargin - cardWidth / 2 - mid * baseSpread;
 
   const onMove = (e: React.MouseEvent) => {
     const el = railRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const center = r.width / 2;
-    const offsetFromCenter = x - center;
+    const x = (e.clientX - r.left) * railW / (r.width || railW);
+    const offsetFromCenter = x - centerX;
+    if (Math.abs(offsetFromCenter) > mid * baseSpread + cardWidth / 2 + sideMargin) {
+      setHovered(peekedDefault);
+      return;
+    }
     const i = Math.round(offsetFromCenter / Math.max(1, baseSpread) + mid);
     setHovered(Math.max(0, Math.min(n - 1, i)));
   };
 
   return (
-    <div
-      ref={railRef}
-      data-fan-hand
-      style={{
-        position: "relative",
-        height: fanHeight,
-        width: "100%",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "flex-end",
-      }}
-      onMouseMove={onMove}
-      onMouseLeave={() => setHovered(peekedDefault)}
-    >
-      <AnimatePresence initial={false}>
-        {items.map((item, i) => {
-          const off = i - mid;
-          const tilt = off * tiltStep;
-          let x = off * baseSpread;
-          let y = Math.abs(off) * 2;
-          let extraTilt = 0;
-          let z = i;
-
-          if (hovered != null) {
-            if (i === hovered) {
-              y -= cardLift;
-              extraTilt = -tilt;
-              z = 100;
-            } else {
-              const dist = i - hovered;
-              const sign = dist > 0 ? 1 : -1;
-              const falloff = 1 / Math.max(1, Math.abs(dist) * 0.6);
-              x += sign * pushAmount * falloff;
-            }
-          } else if (selectedId === item.id) {
-            y -= cardLift * 0.6;
+    <>
+      <style>{`
+        [data-fan-hand] > [data-hand-slot][data-peeking] {
+          translate: none;
+          z-index: 40;
+        }
+        [data-fan-hand] > [data-hand-slot] > div {
+          transform: var(--fan-pose);
+          border-radius: var(--r-card);
+        }
+        [data-fan-hand] > [data-hand-slot][data-peeking] > div {
+          transform: translateY(-26px) rotate(0deg) scale(1.12);
+          box-shadow: 0 9px 16px rgba(0,0,0,0.38), 0 2px 4px rgba(0,0,0,0.25);
+        }
+        [data-deal-zoom] [data-fan-hand] > [data-hand-slot][data-peeking] > div {
+          transform: translateY(-26px) rotate(0deg) scale(1.2);
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          [data-fan-hand] > [data-hand-slot] > div {
+            transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
           }
-
+        }
+      `}</style>
+      <div
+        ref={railRef}
+        data-fan-hand
+        style={{
+          position: "relative",
+          height: fanHeight,
+          width: "100%",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "flex-end",
+        }}
+        onMouseMove={onMove}
+        onMouseLeave={() => setHovered(peekedDefault)}
+      >
+        {items.map((item, i) => {
+          const x = (i - mid) * baseSpread;
+          const angle = ((i - mid) / Math.max(1, mid)) * maxAngle;
+          const drop = 8 * (angle / 5) ** 2;
           return (
-            <motion.div
+            <div
               key={item.id}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              onMouseEnter={() => setHovered(i)}
+              data-hand-slot={i}
+              data-selected={selectedId === item.id || undefined}
               style={{
                 position: "absolute",
-                bottom: 0,
-                left: "50%",
-                transform: `translateX(calc(-50% + ${x}px)) translateY(${y}px) rotate(${tilt + extraTilt}deg)`,
-                transformOrigin: "bottom center",
-                zIndex: z,
-                transition:
-                  "transform var(--d-base, 220ms) var(--ease-out-soft, cubic-bezier(.22,.9,.32,1))",
-                filter:
-                  hovered != null && hovered !== i
-                    ? "brightness(0.88)"
-                    : "none",
+                bottom: 6,
+                left: centerX,
+                transform: `translateX(calc(-50% + ${x}px))`,
+                ["--fan-pose" as string]: `translateY(${drop}px) rotate(${angle}deg)`,
+                scale: "none",
+                transition: "none",
               }}
             >
               <div
@@ -372,13 +370,13 @@ export function HoverFanHand({
                   cursor: item.onClick || item.draggable ? "pointer" : "default",
                 }}
               >
-                {item.node}
+                <div style={{ zoom: faceScale }}>{item.node}</div>
               </div>
-            </motion.div>
+            </div>
           );
         })}
-      </AnimatePresence>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -427,7 +425,6 @@ export function DragPeekHand({
   onTouchDragStart,
   onTouchDragEnd,
 }: DragPeekHandProps) {
-  const { t } = useI18n();
   const n = items.length;
   const mid = (n - 1) / 2;
   const railRef = useRef<HTMLDivElement>(null);
@@ -466,6 +463,8 @@ export function DragPeekHand({
   // Clear peek state when resetSignal changes (parent triggers it on play /
   // dialog open).
   useEffect(() => {
+    setInspection(null);
+    setLiftActive(false);
     setHovered(peekedIdx);
     lastHapticIdx.current = peekedIdx ?? null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate: only react to resetSignal
@@ -497,8 +496,8 @@ export function DragPeekHand({
           Math.min(56, (effective - cardWidth - pushHeadroom * 2) / (n - 1)),
         );
 
-  const railHeight = cardHeight + 24;
-  const cardLift = (railHeight - cardHeight) / 2;
+  const railHeight = 102;
+  const cardLift = 18;
   const tiltStep = 1.6;
   const minPush = Math.max(0, cardWidth * 0.3 - overlap + 8);
   const pushAmount = Math.max(minPush, Math.min(overlap * 0.9 + 12, pushHeadroom));
@@ -537,7 +536,7 @@ export function DragPeekHand({
     startY: number;
     dx: number;
     dy: number;
-    kind: "pending" | "horizontal" | "lift";
+    kind: "pending" | "horizontal" | "lift" | "inspect";
     /** Currently-active drop-zone element (for highlight management). */
     activeZone: HTMLElement | null;
   } | null>(null);
@@ -548,6 +547,15 @@ export function DragPeekHand({
   const liftXYRef = useRef<{ x: number; y: number } | null>(null);
   const [liftActive, setLiftActive] = useState(false);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const holdTimer = useRef<number | undefined>(undefined);
+  const suppressClick = useRef(false);
+  const [inspection, setInspection] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => () => {
+    window.clearTimeout(holdTimer.current);
+    setActiveDropZone(swipeRef.current?.activeZone ?? null, null);
+    swipeRef.current = null;
+  }, [resetSignal]);
 
   const setActiveZone = (next: HTMLElement | null) => {
     const cur = swipeRef.current?.activeZone ?? null;
@@ -571,7 +579,19 @@ export function DragPeekHand({
 
   const onCardTouchStart = (e: React.TouchEvent, i: number) => {
     const t = e.touches[0];
-    if (!t) return;
+    if (e.touches.length !== 1 || !t) {
+      onCardTouchEnd(e, true);
+      return;
+    }
+    suppressClick.current = false;
+    window.clearTimeout(holdTimer.current);
+    holdTimer.current = window.setTimeout(() => {
+      const gesture = swipeRef.current;
+      if (!gesture || gesture.kind !== "pending") return;
+      gesture.kind = "inspect";
+      setInspection({ x: gesture.startX, y: gesture.startY });
+      haptic("micro");
+    }, 260);
     swipeRef.current = {
       idx: i,
       startX: t.clientX,
@@ -600,7 +620,8 @@ export function DragPeekHand({
       const adx = Math.abs(s.dx);
       const ady = Math.abs(s.dy);
       if (adx > AXIS_DECISION_PX || ady > AXIS_DECISION_PX) {
-        if (ady > adx && s.dy < 0) {
+        window.clearTimeout(holdTimer.current);
+        if (ady > adx && s.dy < 0 && items[s.idx]?.draggable) {
           s.kind = "lift";
           setLiftActive(true);
           const item = items[s.idx];
@@ -625,20 +646,25 @@ export function DragPeekHand({
       const zone = findDropZoneAt(t.clientX, t.clientY);
       setActiveZone(zone?.el ?? null);
       if (e.cancelable) e.preventDefault();
-    } else if (s.kind === "horizontal") {
+    } else if (s.kind === "horizontal" || s.kind === "inspect") {
+      if (s.kind === "inspect") setInspection({ x: t.clientX, y: t.clientY });
       peekFromClientX(t.clientX);
       liftXYRef.current = null;
     }
   };
 
-  const onCardTouchEnd = (e?: React.TouchEvent) => {
+  const onCardTouchEnd = (e?: React.TouchEvent, cancelled = false) => {
+    window.clearTimeout(holdTimer.current);
+    setInspection(null);
     const s = swipeRef.current;
     if (!s) return;
+    suppressClick.current = cancelled || s.kind !== "pending";
+    if (cancelled || s.kind === "inspect" || s.kind === "lift") setHovered(peekedIdx);
     if (s.kind === "lift") {
       const t = e?.changedTouches?.[0];
       const px = t?.clientX ?? s.startX + s.dx;
       const py = t?.clientY ?? s.startY + s.dy;
-      const zone = findDropZoneAt(px, py);
+      const zone = cancelled ? null : findDropZoneAt(px, py);
       setActiveZone(null);
       // Reset the DOM element's inline style so CSS transition takes over
       const el = cardRefs.current[s.idx];
@@ -667,11 +693,11 @@ export function DragPeekHand({
       style={{
         position: "relative",
         width: "100%",
-        height: railHeight + 24,
+        height: railHeight + 10,
         display: "flex",
         alignItems: "flex-end",
         justifyContent: "center",
-        paddingBottom: 22,
+        paddingBottom: 10,
         // While in lift mode the card may travel above the rail's box;
         // keep overflow visible. The drag layer below is fixed-position
         // anyway, so it isn't clipped here.
@@ -680,6 +706,15 @@ export function DragPeekHand({
       onMouseMove={onMouseMove}
       onMouseLeave={() => setHovered(peekedIdx)}
     >
+      {inspection && hovered != null && items[hovered] && (
+        <div aria-hidden="true" data-hand-preview style={{
+          pointerEvents: "none", position: "fixed", zIndex: 240,
+          left: Math.max(8, Math.min(window.innerWidth - cardWidth * 1.5 - 8, inspection.x - cardWidth * .75)),
+          top: Math.max(8, inspection.y - cardHeight * 1.5 - 36),
+          width: cardWidth, height: cardHeight, transformOrigin: "top left",
+          transform: "scale(1.5)", filter: "drop-shadow(0 8px 16px #0009)",
+        }}>{items[hovered].node}</div>
+      )}
       <div style={{ position: "relative", height: railHeight, width: "100%" }}>
         {items.map((item, i) => {
           const off = i - mid;
@@ -718,7 +753,8 @@ export function DragPeekHand({
               onTouchStart={(e) => onCardTouchStart(e, i)}
               onTouchMove={onCardTouchMove}
               onTouchEnd={(e) => onCardTouchEnd(e)}
-              onTouchCancel={(e) => onCardTouchEnd(e)}
+              onTouchCancel={(e) => onCardTouchEnd(e, true)}
+              onContextMenu={(e) => e.preventDefault()}
               onPointerDown={item.draggable ? (e: React.PointerEvent) => {
                 // Only use the pointer drag hook for mouse — touch has
                 // its own DragPeekHand lift gesture via onTouchStart.
@@ -727,7 +763,13 @@ export function DragPeekHand({
                 }
               } : undefined}
               draggable={false}
-              onClick={item.onClick}
+              onClick={(event) => {
+                if (event.detail && suppressClick.current) {
+                  suppressClick.current = false;
+                  return;
+                }
+                if (item.legal !== false) item.onClick?.();
+              }}
               style={{
                 position: "absolute",
                 bottom: 0,
@@ -754,26 +796,10 @@ export function DragPeekHand({
                 touchAction: "none",
               }}
             >
-              {item.node}
+              <div style={{ zoom: railHeight / cardHeight }}>{item.node}</div>
             </div>
           );
         })}
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          bottom: 4,
-          left: "50%",
-          transform: "translateX(-50%)",
-          fontFamily: "var(--font-mono)",
-          fontSize: 9,
-          color: "rgba(245,234,208,0.45)",
-          letterSpacing: "0.08em",
-          whiteSpace: "nowrap",
-          pointerEvents: "none",
-        }}
-      >
-        {t.game.dragHint}
       </div>
     </div>
   );

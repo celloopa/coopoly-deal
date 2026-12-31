@@ -1,5 +1,5 @@
 import { OpponentTables } from "./layout/OpponentTables";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type {
   PendingAction,
   ClientPlayer,
@@ -10,6 +10,7 @@ import { CardType } from "../../types/game";
 import { GameCard } from "../cards/GameCard";
 import { BottomSheet } from "../common/BottomSheet";
 import { PrimaryButton, DangerButton } from "../ui/Button";
+import { useHaptics } from "../../hooks/useHaptics";
 import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
 import { fmt } from "../../i18n/format";
@@ -34,30 +35,22 @@ export function ActionPrompt({
   action,
   playerId,
   players,
-  settings: _settings,
+
   onPayWithCards,
   onJustSayNo,
   onAccept,
 }: ActionPromptProps) {
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { haptic } = useHaptics();
+  const responseStart = useRef<HTMLParagraphElement>(null);
   const isSource = action.sourcePlayerId === playerId;
   const isTarget = action.targetPlayerIds.includes(playerId);
   const hasResponded = action.respondedPlayerIds.includes(playerId);
   const sourcePlayer = players.find((p) => p.id === action.sourcePlayerId);
   const me = players.find((p) => p.id === playerId);
 
-  console.log(`[ActionPrompt] Evaluating for player ${playerId}:`, {
-    actionType: action.type,
-    sourcePlayerId: action.sourcePlayerId,
-    targetPlayerIds: action.targetPlayerIds,
-    respondedPlayerIds: action.respondedPlayerIds,
-    isSource,
-    isTarget,
-    hasResponded,
-    hasJSNChain: !!action.justSayNoChain,
-  });
 
   const isJSNChain = action.justSayNoChain;
   if (isJSNChain) {
@@ -77,12 +70,12 @@ export function ActionPrompt({
     }
   }
 
-  console.log(`[ActionPrompt] ✓✓✓ SHOWING action prompt to player ${playerId}`);
 
   const hasJustSayNo =
     me?.hand?.some((c) => c.type === CardType.JustSayNo) ?? false;
 
   const toggleCard = (cardId: string) => {
+    haptic("micro");
     setSelectedCardIds((prev) =>
       prev.includes(cardId)
         ? prev.filter((id) => id !== cardId)
@@ -171,21 +164,11 @@ export function ActionPrompt({
     // Regular action descriptions
     switch (action.type) {
       case "rent":
-        return fmt(t.prompts.rentCharge, {
-          name: sourcePlayer?.name ?? t.prompts.someone,
-          amount: amountDue,
-          rent: useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase(),
-        });
       case "debtCollector":
-        return fmt(t.prompts.debtDemand, {
-          name: sourcePlayer?.name ?? t.prompts.someone,
-          amount: amountDue,
-        });
-      case "birthday":
-        return fmt(
-          useSocialistTheme ? t.socialist.birthdayPay : t.prompts.birthdayPay,
-          { name: sourcePlayer?.name ?? t.prompts.someone, amount: amountDue },
-        );
+      case "birthday": {
+        const labels = useSocialistTheme ? t.socialist.cardTypes : t.cardTypes;
+        return `${sourcePlayer?.name ?? t.prompts.someone} · ${labels[action.type]}`;
+      }
       case "slyDeal":
         return fmt(
           useSocialistTheme ? t.socialist.stealProperty : t.prompts.stealProperty,
@@ -264,35 +247,62 @@ export function ActionPrompt({
 
   const soc = useSocialistTheme;
 
+  const excess = selectedTotal - amountDue;
+  // The sheet footer stays mounted as players inspect the opponent boards.
+  // Tapping the readout returns to the choices without submitting anything.
   const footerButtons = (
-    <div style={{ display: "flex", gap: 8 }}>
+    <>
       {needsPayment && (
-        <PrimaryButton
-          onClick={() => onPayWithCards(selectedCardIds)}
-          disabled={!canSubmitPayment}
-          fullWidth
-          size="lg"
+        <button
+          type="button"
+          className="mb-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 deal-surface-inset px-2 py-2 text-sm tabular-nums hover:bg-[var(--surface-hover)]"
+          onClick={() => responseStart.current?.scrollIntoView({block: "start"})}
         >
-          {totalTableValue === 0
-            ? soc ? t.socialist.nothingToContribute : t.prompts.cantPay
-            : selectedCardIds.length > 0
-              ? `${soc ? t.socialist.contribute : t.prompts.pay} ${selectedTotal}M`
-              : soc ? t.socialist.selectResources : t.prompts.selectCards}
-        </PrimaryButton>
+          <span role="status" aria-atomic="true" className="flex flex-wrap items-center justify-center gap-2">
+            <span className="text-lg font-bold">
+              <span className={canSubmitPayment ? "text-[var(--ink-money)]" : "text-[var(--ink-primary)]"}>
+                ${selectedTotal}M
+              </span>
+              <span className="text-[var(--ink-muted)]"> / </span>
+              <span className="text-[var(--ink-rent)]">${amountDue}M</span>
+            </span>
+            {excess > 0 && !mustPayAll && (
+              <span className="rounded-full bg-[color-mix(in_oklab,var(--ink-rent)_12%,transparent)] px-2 py-1 text-xs font-semibold text-[var(--ink-rent)]">
+                +${excess}M · {locale === "en" ? "No change" : t.rulesBody.payNoChange.replace(/<\/?b>/g, "")}
+              </span>
+            )}
+          </span>
+        </button>
       )}
+      <div className="flex gap-2 [&>button]:min-w-0 [&>button]:wrap-anywhere max-sm:[&>button]:px-2!">
+        {needsPayment && (
+          <PrimaryButton
+            onClick={() => onPayWithCards(selectedCardIds)}
+            disabled={!canSubmitPayment}
+            fullWidth
+            size="lg"
+          >
+            {totalTableValue === 0
+              ? soc ? t.socialist.nothingToContribute : t.prompts.cantPay
+              : selectedCardIds.length > 0
+                ? soc ? t.socialist.contribute : t.prompts.pay
+                : soc ? t.socialist.selectResources : t.prompts.selectCards}
+          </PrimaryButton>
+        )}
 
-      {!needsPayment && (
-        <PrimaryButton onClick={onAccept} fullWidth size="lg">
-          {soc ? t.socialist.comply : t.prompts.accept}
-        </PrimaryButton>
-      )}
+        {!needsPayment && (
+          <PrimaryButton onClick={onAccept} fullWidth size="lg">
+            {soc ? t.socialist.comply : t.prompts.accept}
+          </PrimaryButton>
+        )}
 
-      {hasJustSayNo && (
-        <DangerButton onClick={onJustSayNo} fullWidth size="lg">
-          {soc ? `${t.socialist.counterIntelligence}!` : `${t.actions.justSayNo}!`}
-        </DangerButton>
-      )}
-    </div>
+        {hasJustSayNo && (
+          <DangerButton onClick={onJustSayNo} fullWidth size="lg">
+            {soc ? `${t.socialist.counterIntelligence}!` : `${t.actions.justSayNo}!`}
+          </DangerButton>
+        )}
+      </div>
+    </>
   );
 
   return (
@@ -309,16 +319,16 @@ export function ActionPrompt({
       footer={footerButtons}
       playSound={true}
     >
-      <p className="text-gray-300 text-sm mb-2">{getActionDescription()}</p>
-      {onRules && <button type="button" onClick={onRules} className="float-right cursor-pointer px-2 py-1 text-sm font-semibold text-amber-200 underline">{t.common.rules}</button>}
+      <p ref={responseStart} className="text-[var(--ink-secondary)] text-sm mb-2">{getActionDescription()}</p>
+      {onRules && <button type="button" onClick={onRules} className="float-right cursor-pointer px-2 py-1 text-sm font-semibold text-[var(--accent)] underline">{t.common.rules}</button>}
       {summary}
       {/* Show Deal Breaker preview - complete set being stolen */}
-      {showDealBreakerPreview && (
-        <div className="mb-4 bg-black/30 rounded-lg p-3">
+      {!isJSNChain && showDealBreakerPreview && (
+        <div className="mb-4 deal-surface-card p-3">
           <div className="flex items-center justify-center gap-4">
             {/* Target complete set */}
             <div className="flex flex-col items-center">
-              <p className="text-gray-400 text-[10px] mb-1">
+              <p className="text-[var(--ink-secondary)] text-xs mb-1">
                 {soc ? t.socialist.yourCompleteSet : t.prompts.yourCompleteSet}
               </p>
               <div className="flex flex-wrap gap-2 justify-center max-w-[200px]">
@@ -326,7 +336,7 @@ export function ActionPrompt({
                   <GameCard
                     key={card.id}
                     card={card}
-                    width={96}
+                    width={84}
                     useSocialistTheme={useSocialistTheme}
                   />
                 ))}
@@ -334,7 +344,7 @@ export function ActionPrompt({
                   <GameCard
                     key={targetSet.house.id}
                     card={targetSet.house}
-                    width={96}
+                    width={84}
                     useSocialistTheme={useSocialistTheme}
                   />
                 )}
@@ -342,7 +352,7 @@ export function ActionPrompt({
                   <GameCard
                     key={targetSet.hotel.id}
                     card={targetSet.hotel}
-                    width={96}
+                    width={84}
                     useSocialistTheme={useSocialistTheme}
                   />
                 )}
@@ -364,33 +374,33 @@ export function ActionPrompt({
                   d="M13 7l5 5m0 0l-5 5m5-5H6"
                 />
               </svg>
-              <p className="text-red-400 text-[10px] mt-1">{soc ? t.socialist.stolen : t.common.stolen}</p>
+              <p className="text-red-400 text-xs mt-1">{soc ? t.socialist.stolen : t.common.stolen}</p>
             </div>
           </div>
         </div>
       )}
 
       {/* Show trade/steal preview for Sly Deal and Force Deal */}
-      {showTradePreview && (
-        <div className="mb-4 bg-black/30 rounded-lg p-3">
-          <div className="flex items-center justify-center gap-4">
+      {!isJSNChain && showTradePreview && (
+        <div className="mb-4 deal-surface-card p-3">
+          <div className="flex flex-row-reverse items-center justify-center gap-4">
             {/* Source card (for force deal) */}
             {action.type === "forceDeal" && sourceCard && (
               <>
                 <div className="flex flex-col items-center">
-                  <p className="text-gray-400 text-[10px] mb-1">
-                    {sourcePlayer?.name}'s card
+                  <p className="text-[var(--ink-secondary)] text-xs mb-1">
+                    {locale === "en" ? "Get" : sourcePlayer?.name}
                   </p>
                   <GameCard
                     card={sourceCard}
-                    width={96}
+                    width={84}
                     useSocialistTheme={useSocialistTheme}
                   />
                 </div>
                 {/* Swap icon */}
                 <div className="flex flex-col items-center">
                   <svg
-                    className="w-6 h-6 text-yellow-400"
+                    className="w-6 h-6 text-[var(--accent)]"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -408,11 +418,11 @@ export function ActionPrompt({
 
             {/* Target card */}
             <div className="flex flex-col items-center">
-              <p className="text-gray-400 text-[10px] mb-1">{t.prompts.yourCard}</p>
+              <p className="text-[var(--ink-secondary)] text-xs mb-1">{locale === "en" && action.type === "forceDeal" ? "Give" : t.prompts.yourCard}</p>
               {targetCard && (
                 <GameCard
                   card={targetCard}
-                  width={96}
+                  width={84}
                   useSocialistTheme={useSocialistTheme}
                 />
               )}
@@ -434,7 +444,7 @@ export function ActionPrompt({
                     d="M13 7l5 5m0 0l-5 5m5-5H6"
                   />
                 </svg>
-                <p className="text-red-400 text-[10px] mt-1">{soc ? t.socialist.stolen : t.common.stolen}</p>
+                <p className="text-red-400 text-xs mt-1">{soc ? t.socialist.stolen : t.common.stolen}</p>
               </div>
             )}
           </div>
@@ -443,16 +453,10 @@ export function ActionPrompt({
 
       {needsPayment && me && (
         <>
-          <p className="text-gray-400 text-xs mb-2">
-            {soc
-              ? `${t.socialist.selectResources} ($${selectedTotal}M / $${amountDue}M):`
-              : `${t.game.selectCardsToPayWith} ($${selectedTotal}M / $${amountDue}M):`}
-          </p>
-
           {me.bank.filter((c) => c.value > 0).length > 0 && (
             <div className="mb-2">
-              <p className="text-gray-500 text-[10px] mb-1">{soc ? t.socialist.bank : t.common.bank}</p>
-              <div className="flex flex-wrap gap-2 max-h-[30vh] overflow-y-auto p-2 justify-center">
+              <p className="text-[var(--ink-secondary)] text-xs mb-1">{soc ? t.socialist.bank : t.common.bank}</p>
+              <div className="deal-surface-inset flex flex-wrap gap-2 p-2">
                 {[...me.bank]
                   .filter((c) => c.value > 0)
                   .sort((a, b) => a.value - b.value)
@@ -460,7 +464,7 @@ export function ActionPrompt({
                     <GameCard
                       key={card.id}
                       card={card}
-                      width={96}
+                      width={84}
                       selected={selectedCardIds.includes(card.id)}
                       onClick={() => toggleCard(card.id)}
                       useSocialistTheme={useSocialistTheme}
@@ -470,11 +474,10 @@ export function ActionPrompt({
             </div>
           )}
 
-          {me.properties.flatMap((s) => s.cards).filter((c) => c.value > 0)
-            .length > 0 && (
+          {me.properties.some(s => s.cards.some(c => c.value > 0) || s.house?.value || s.hotel?.value) && (
             <div className="mb-3">
-              <p className="text-gray-500 text-[10px] mb-1">{soc ? t.socialist.properties : t.common.properties}</p>
-              <div className="flex flex-wrap gap-2 max-h-[30vh] overflow-y-auto p-2 justify-center">
+              <p className="text-[var(--ink-secondary)] text-xs mb-1">{soc ? t.socialist.properties : t.common.properties}</p>
+              <div className="deal-surface-inset flex flex-wrap gap-2 p-2">
                 {me.properties.flatMap((set) => [
                   ...set.cards
                     .filter((c) => c.value > 0)
@@ -482,7 +485,7 @@ export function ActionPrompt({
                       <GameCard
                         key={card.id}
                         card={card}
-                        width={96}
+                        width={84}
                         selected={selectedCardIds.includes(card.id)}
                         onClick={() => toggleCard(card.id)}
                         useSocialistTheme={useSocialistTheme}
@@ -493,7 +496,7 @@ export function ActionPrompt({
                         <GameCard
                           key={set.house.id}
                           card={set.house}
-                          width={96}
+                          width={84}
                           selected={selectedCardIds.includes(set.house.id)}
                           onClick={() => toggleCard(set.house!.id)}
                           useSocialistTheme={useSocialistTheme}
@@ -505,7 +508,7 @@ export function ActionPrompt({
                         <GameCard
                           key={set.hotel.id}
                           card={set.hotel}
-                          width={96}
+                          width={84}
                           selected={selectedCardIds.includes(set.hotel.id)}
                           onClick={() => toggleCard(set.hotel!.id)}
                           useSocialistTheme={useSocialistTheme}

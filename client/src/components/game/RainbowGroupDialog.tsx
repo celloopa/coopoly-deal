@@ -27,7 +27,6 @@ interface RainbowGroupDialogProps {
 export function RainbowGroupDialog({
   card,
   player,
-  settings: _settings,
   onClose,
   onConfirm,
 }: RainbowGroupDialogProps) {
@@ -78,10 +77,10 @@ export function RainbowGroupDialog({
       height="h-auto"
       playSound={true}
     >
-      <div className="p-4 flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         {step === "color" && (
           <div>
-            <p className="text-gray-300 text-sm mb-4 text-center">
+            <p className="text-[var(--ink-secondary)] text-sm mb-4 text-center">
               {t.game.playAsColor}
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -92,8 +91,8 @@ export function RainbowGroupDialog({
                     setSelectedColor(color);
                     setStep("set");
                   }}
-                  className="py-3 rounded-lg text-white font-semibold text-sm hover:opacity-80"
-                  style={{ backgroundColor: PROPERTY_COLOR_HEX[color] }}
+                  className="deal-surface-card px-2 py-4 font-semibold text-sm hover:brightness-125"
+                  style={{ borderTop: `5px solid ${PROPERTY_COLOR_HEX[color]}` }}
                 >
                   {getPropertyColorLabel(t, color, useSocialistTheme)}
                 </button>
@@ -104,17 +103,17 @@ export function RainbowGroupDialog({
 
         {step === "set" && selectedColor && (
           <div>
-            <p className="text-gray-300 text-sm mb-4 text-center">
+            <p className="text-[var(--ink-secondary)] text-sm mb-4 text-center">
               {t.game.incompleteSetPrompt.replace("{color}", getPropertyColorLabel(t, selectedColor, useSocialistTheme))}
             </p>
-            <div className="grid grid-cols-1 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => {
                   setCreateNewSet(false);
                   setStep("count");
                 }}
-                className="py-3 rounded-lg text-white font-semibold text-sm hover:opacity-80"
-                style={{ backgroundColor: PROPERTY_COLOR_HEX[selectedColor] }}
+                className="deal-surface-card px-2 py-4 font-semibold text-sm hover:brightness-125"
+                style={{ borderTop: `5px solid ${PROPERTY_COLOR_HEX[selectedColor]}` }}
               >
                 {t.game.addToExistingSet}
               </button>
@@ -123,7 +122,7 @@ export function RainbowGroupDialog({
                   setCreateNewSet(true);
                   setStep("count");
                 }}
-                className="py-3 rounded-lg text-white font-semibold text-sm hover:opacity-80 bg-gray-600"
+                className="deal-surface-card px-2 py-4 font-semibold text-sm hover:brightness-125"
               >
                 {t.game.startNewSet}
               </button>
@@ -133,7 +132,7 @@ export function RainbowGroupDialog({
 
         {step === "count" && selectedColor && (
           <div>
-            <p className="text-gray-300 text-sm mb-4 text-center">
+            <p className="text-[var(--ink-secondary)] text-sm mb-4 text-center">
               {t.game.howManyRainbow}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
@@ -142,7 +141,7 @@ export function RainbowGroupDialog({
                   <button
                     key={i}
                     onClick={() => handleConfirmCount(i)}
-                    className="w-12 h-12 rounded-lg text-white font-bold text-lg hover:opacity-80 bg-purple-600 flex items-center justify-center"
+                    className="w-12 h-12 deal-surface-inset text-[var(--accent)] font-bold text-lg hover:brightness-125 flex items-center justify-center"
                   >
                     {i}
                   </button>

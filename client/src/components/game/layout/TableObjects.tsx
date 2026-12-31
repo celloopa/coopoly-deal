@@ -1,5 +1,5 @@
 // TableObjects — physical-looking objects on the felt:
-//   BankStack   — single chip stack of money cards with a gold "BANK $NM" badge
+//   BankStack   — total with an on-demand bill breakdown
 //   CardStack   — generic deck/discard pile with sliver edges
 //   MiniPile    — compact deck/discard for tight spots (mobile you-strip)
 //   PropertySetsRow — responsive grid of PropertySetDisplay stacks, with bank as first cell
@@ -7,153 +7,68 @@
 import type { ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PropertySetDisplay } from "../PropertySetDisplay";
-import { CardBack, GameCard } from "../../cards/GameCard";
+import { Landmark } from "lucide-react";
+import { BankGroup } from "./BankGroup";
+import { CardBack } from "../../cards/GameCard";
 import type { Card, PropertySet, PropertyColor } from "../../../types/game";
 import type { TouchDropSpec } from "../../../utils/drop-zone";
 import { useI18n } from "../../../i18n";
 
 // ────────────────────────────────────────────────────────────────────
-// BankStack — money cards displayed as an overlapped stack of REAL
-// MoneyCard faces (via GameCard) with a "BANK $NM" badge on top.
-// Reads as a chip stack rather than a fan. Sized to drop into a
-// property-row grid cell so the bank lives alongside the property
-// stacks at the same scale.
-// ────────────────────────────────────────────────────────────────────
-
 interface BankStackProps {
-  cards: Card[]; // actual card objects (action cards keep their faces)
+  cards: Card[];
+  isYou?: boolean;
   compact?: boolean;
   useSocialistTheme?: boolean;
 }
 
-export function BankStack({ cards, compact = false, useSocialistTheme = false }: BankStackProps) {
+export function BankStack({ cards, isYou = true, compact = false, useSocialistTheme = false }: BankStackProps) {
   const { t } = useI18n();
-  const total = cards.reduce((a, b) => a + b.value, 0);
-  // Sort descending so the largest denomination shows on top.
-  const sorted = [...cards].sort((a, b) => b.value - a.value);
-  const cardW = compact ? 76 : 88;
-  // Real GameCard renders at 2:3 (width × 1.5), so the container
-  // height has to match — earlier this used a hand-tuned 106/124
-  // which was a bit shorter than the actual face and clipped the
-  // bottom denomination row.
-  const cardH = Math.round(cardW * 1.5);
-  // Cap stack height: target the same envelope as a 3-card property stack
-  // (so 5+ bills don't tower over property sets). Squeeze overlap as count grows.
-  const targetMaxStackH = cardH + (compact ? 22 * 2 : 28 * 2);
-  const n = sorted.length;
-  const naturalOverlap = compact ? 22 : 28;
-  const minOverlap = 6;
-  const overlap =
-    n <= 1
-      ? 0
-      : Math.max(
-          minOverlap,
-          Math.min(naturalOverlap, (targetMaxStackH - cardH) / (n - 1)),
-        );
-  const accentBg = "linear-gradient(180deg, #e7c87a 0%, #c89a3a 100%)";
-
+  // Deposited actions are worth their cash value and cannot be played again.
+  const total = cards.reduce((sum, card) => sum + card.value, 0);
+  const bank = useSocialistTheme ? t.socialist.bank : t.common.bank;
+  const edges = [...cards].sort((a, b) => b.value - a.value).slice(0, 3);
   return (
     <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 4,
-        padding: "6px 8px 4px",
-        borderRadius: 10,
-        background: "rgba(0,0,0,0.16)",
-        boxShadow:
-          "inset 0 0 0 1px rgba(212,168,96,0.28), inset 0 1px 0 rgba(255,225,170,0.12)",
-      }}
+      className={compact ? "w-[56px] pt-3" : "w-[66px] pt-3"}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          padding: "2px 8px",
-          borderRadius: 999,
-          background: accentBg,
-          color: "#3a2810",
-          fontFamily: "var(--font-mono)",
-          fontSize: 9.5,
-          fontWeight: 700,
-          letterSpacing: "0.06em",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.3)",
-        }}
-      >
-        <span
-          style={{
-            width: 7,
-            height: 7,
-            borderRadius: 2,
-            background: "rgba(255,255,255,0.8)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4)",
-            flexShrink: 0,
-          }}
-        />
-        <span style={{ lineHeight: 1 }}>
-          {(useSocialistTheme ? t.socialist.bank : t.common.bank).toUpperCase()}
-        </span>
-        <span style={{ marginLeft: 2, fontSize: 9, lineHeight: 1, fontWeight: 700 }}>
-          ${total}M
-        </span>
-      </div>
-      <div
-        style={{
-          position: "relative",
-          width: cardW,
-          height: cardH + Math.max(0, n - 1) * overlap,
-        }}
-      >
-        {n === 0 && (
-          <div
-            style={{
-              width: cardW,
-              height: cardH,
-              borderRadius: 6,
-              border: "1px dashed rgba(255,255,255,0.18)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontFamily: "var(--font-mono)",
-              fontSize: 9,
-              color: "rgba(255,255,255,0.4)",
-              letterSpacing: "0.12em",
-            }}
-          >
-            {t.game.empty.toLowerCase()}
-          </div>
-        )}
-        <AnimatePresence initial={false}>
-          {sorted.map((card, i) => (
-            <motion.div
+      <BankGroup owner={isYou ? t.common.you : bank} cards={cards}>
+        <span className="group relative isolate block w-full" style={{ height: compact ? 82 : 98 }}>
+          {edges.map((card, i) => (
+            <span
               key={card.id}
-              initial={{ opacity: 0, y: -12, scale: 0.92 }}
-              animate={{
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                rotate: (i % 2 === 0 ? -1 : 1) * 0.5,
-              }}
-              exit={{ opacity: 0, y: 8, scale: 0.92 }}
-              transition={{ type: "spring", stiffness: 320, damping: 26 }}
+              aria-hidden
+              className="absolute inset-x-1 top-0 h-1/2 rounded-lg border border-black/25"
               style={{
-                position: "absolute",
-                left: 0,
-                top: i * overlap,
+                background: `var(--m-${card.value}, var(--ink-money))`,
+                transform: `translateY(-${(edges.length - i) * 3}px) rotate(${i - 1}deg)`,
               }}
-            >
-              <GameCard
-                card={card}
-                width={cardW}
-                disableHover
-                useSocialistTheme={useSocialistTheme}
-              />
-            </motion.div>
+            />
           ))}
-        </AnimatePresence>
-      </div>
+          <span
+            className={`absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-lg border px-1 ${
+              cards.length
+                ? "border-emerald-300/40 bg-(--surface-popover) bg-linear-to-b from-emerald-400/15 to-transparent shadow-md transition-colors group-hover:border-emerald-300"
+                : "border-dashed border-(--surface-hairline-strong) bg-(--surface-inset)"
+            }`}
+          >
+            <Landmark size={17} aria-hidden className="text-(--ink-money)" />
+            <span className="max-w-full truncate text-[10px] font-bold tracking-widest text-(--ink-secondary) uppercase">
+              {bank}
+            </span>
+            <strong
+              data-deal-bank
+              className="leading-none font-extrabold tracking-tight text-(--ink-money) tabular-nums"
+              style={{ fontSize: (compact ? 18 : 21) - (total >= 100 ? 5 : total >= 10 ? 3 : 0) }}
+            >
+              ${total}M
+            </strong>
+            {!cards.length && (
+              <span className="max-w-full truncate text-xs text-(--ink-muted)">{t.game.empty}</span>
+            )}
+          </span>
+        </span>
+      </BankGroup>
     </div>
   );
 }
@@ -462,7 +377,7 @@ export function PropertySetsRow({
   // Show the bank cell whenever the player can interact with this board
   // (their own table) — even when empty — so it can serve as a touch
   // drop target with an empty-state placeholder.
-  const showBankCell = hasBank || touchDropEnabled;
+  const showBankCell = hasBank || touchDropEnabled || (isYou && bank != null);
   const n = sets.length + (showBankCell ? 1 : 0) + (touchDropEnabled ? 1 : 0);
 
   if (n === 0) {
@@ -485,12 +400,9 @@ export function PropertySetsRow({
     );
   }
 
-  // Fixed cell dimensions (no scale-to-fit shrinking — cards stay readable).
-  // Card width passed to PropertySetDisplay (88 lg / 76 compact); cell width
-  // matches with a small gutter for the progress badge.
-  const cardWidth = compact ? 76 : 88;
+  const cardWidth = isYou ? (compact ? 58 : 64) : (compact ? 66 : 90);
   const cellW = cardWidth + 12;
-  const gap = compact ? 6 : 10;
+  const gap = 16;
 
   return (
     <div
@@ -506,7 +418,7 @@ export function PropertySetsRow({
         width: wrap ? "100%" : "max-content",
         minWidth: wrap ? undefined : "max-content",
         alignItems: "flex-start",
-        paddingTop: 4,
+        paddingTop: isYou ? 0 : 4,
       }}
     >
       {showBankCell && (
@@ -518,13 +430,12 @@ export function PropertySetsRow({
           // empty so the player can drop the very first money/action card.
           data-touch-drop={touchDropEnabled ? "bank" : undefined}
           style={{
-            width: cellW,
             display: "flex",
             justifyContent: "center",
             flexShrink: 0,
           }}
         >
-          <BankStack cards={bank ?? []} compact={compact} useSocialistTheme={useSocialistTheme} />
+          <BankStack cards={bank ?? []} isYou={isYou} compact={compact} useSocialistTheme={useSocialistTheme} />
         </div>
       )}
       {sets.map((s, i) => (
@@ -532,7 +443,7 @@ export function PropertySetsRow({
           key={`${s.color}-${i}`}
           data-touch-drop={touchDropEnabled ? `set:${s.color}` : undefined}
           style={{
-            width: cellW,
+            width: isYou ? "max-content" : cellW,
             display: "flex",
             justifyContent: "center",
             flexShrink: 0,
@@ -547,6 +458,7 @@ export function PropertySetsRow({
             onWildcardDrop={onWildcardDrop}
             onDragActiveChange={onDragActiveChange}
             cardWidth={cardWidth}
+            compact={compact}
           />
         </div>
       ))}
@@ -604,7 +516,7 @@ function NewSetPlaceholder({
         style={{
           padding: "2px 8px",
           borderRadius: 999,
-          background: "rgba(0,0,0,0.3)",
+          background: "var(--surface-inset)",
           color: "rgba(255,255,255,0.55)",
           fontFamily: "var(--font-mono)",
           fontSize: 9.5,

@@ -8,6 +8,7 @@ import {
   CardType,
   PropertyColor as PC,
   getPropertyColorLabel,
+  getCardTypeLabel,
   PROPERTY_COLOR_HEX,
   isSetComplete,
   SET_SIZE,
@@ -91,8 +92,8 @@ function CardWithSetStats({
           width: 96,
           padding: "3px 5px",
           borderRadius: 6,
-          background: "rgba(0,0,0,0.4)",
-          border: `1px solid ${accentHex}33`,
+          background: "var(--surface-inset)",
+          border: "1px solid var(--surface-hairline)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -119,7 +120,7 @@ function CardWithSetStats({
         <div
           style={{
             fontSize: 9,
-            color: "rgba(255,255,255,0.78)",
+            color: "var(--ink-secondary)",
             display: "flex",
             gap: 4,
           }}
@@ -127,8 +128,8 @@ function CardWithSetStats({
           <span>
             {cardsInSet}/{setSize}
           </span>
-          <span style={{ color: "rgba(255,255,255,0.3)" }}>·</span>
-          <span style={{ color: "#7adb88" }}>${currentRent}M</span>
+          <span style={{ color: "var(--ink-muted)" }}>·</span>
+          <span style={{ color: "var(--ink-rent)" }}>${currentRent}M</span>
         </div>
       </div>
     </div>
@@ -166,10 +167,6 @@ export function CardActionDialog({
   const movesLeft = Math.max(0, settings.movesPerTurn - cardsPlayed);
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
   const { t } = useI18n();
-  console.log("[CardActionDialog] Component rendered", {
-    cardType: card.type,
-    cardId: card.id,
-  });
 
   const [step, setStep] = useState<
     | "choose"
@@ -199,7 +196,6 @@ export function CardActionDialog({
   // (the "take" card lives in selectedTargetCard above).
   const [selectedMyCard, setSelectedMyCard] = useState<string | null>(null);
   const [autoTriggered, setAutoTriggered] = useState(false);
-  const [actionDispatched, setActionDispatched] = useState(false);
   const [activeCardId, setActiveCardId] = useState<string>(card.id);
   const closedRef = useRef(false);
   const lastCardIdRef = useRef<string | null>(null);
@@ -207,11 +203,8 @@ export function CardActionDialog({
   const activeCard = player.hand?.find(c => c.id === activeCardId) || card;
 
   useEffect(() => {
-    console.log("[CardActionDialog] Component mounted for card", card.id);
     if (lastCardIdRef.current !== card.id) {
-      console.log("[CardActionDialog] New card detected, resetting flags");
       closedRef.current = false;
-      setActionDispatched(false);
       lastCardIdRef.current = card.id;
       setActiveCardId(card.id);
       setSelectedRentCardId(card.type === CardType.RentDual || card.type === CardType.RentWild ? card.id : null);
@@ -221,16 +214,7 @@ export function CardActionDialog({
       setSelectedTarget(null);
       setSelectedTargetCard(null);
       setAutoTriggered(false);
-    } else {
-      console.log(
-        "[CardActionDialog] Remount of same card detected, keeping closedRef:",
-        closedRef.current,
-      );
     }
-
-    return () => {
-      console.log("[CardActionDialog] Component unmounting for card", card.id);
-    };
   }, [card.id, card.type]);
 
   const canPlayToProperty =
@@ -252,8 +236,6 @@ export function CardActionDialog({
   // Helper to mark as dispatched and close
   // NOTE: This should be called BEFORE onPlayAction to prevent remounts
   const markDispatchedAndClose = useCallback(() => {
-    console.log("[CardActionDialog] markDispatchedAndClose called");
-    setActionDispatched(true);
     closedRef.current = true;
   }, []);
 
@@ -345,18 +327,8 @@ export function CardActionDialog({
   })();
 
   function handlePlayAction() {
-    console.log("[CardActionDialog] handlePlayAction called", {
-      cardType: activeCard.type,
-      cardId: activeCard.id,
-      actionDispatched,
-      closedRef: closedRef.current,
-      step,
-    });
 
     if (closedRef.current) {
-      console.log(
-        "[CardActionDialog] Dialog already closed (remount detected), returning",
-      );
       return;
     }
 
@@ -374,14 +346,9 @@ export function CardActionDialog({
     })();
 
     if (actionPayload) {
-      console.log(
-        "[CardActionDialog] Dispatching simple action",
-        actionPayload,
-      );
       markDispatchedAndClose();
       onPlayAction(actionPayload);
       onClose();
-      console.log("[CardActionDialog] Action dispatched");
       return;
     }
 
@@ -391,14 +358,14 @@ export function CardActionDialog({
       case CardType.RentWild: {
         const dtrCards = player.hand?.filter(c => c.type === CardType.DoubleTheRent) || [];
         const rentCards = player.hand?.filter(c => c.type === CardType.RentDual || c.type === CardType.RentWild) || [];
-        
+
         if (activeCard.type === CardType.DoubleTheRent && rentCards.length === 0) {
           markDispatchedAndClose();
           onPlayAction({ action: "doubleTheRent", cardId: activeCard.id });
           onClose();
           return;
         }
-        
+
         if (activeCard.type === CardType.RentDual || activeCard.type === CardType.RentWild) {
            if (dtrCards.length === 0 || movesLeft < 2) {
              proceedWithRentCard(activeCard.id);
@@ -702,21 +669,11 @@ export function CardActionDialog({
               : (activeCard.colors ?? []).filter((c) => c !== PC.Unassigned);
 
   useEffect(() => {
-    console.log("[CardActionDialog] useEffect triggered", {
-      autoTriggered,
-      step,
-      cardType: activeCard.type,
-      canPlayToProperty,
-      isActionCard,
-      actionDispatched,
-    });
 
     if (autoTriggered) {
-      console.log("[CardActionDialog] Already auto-triggered, skipping");
       return;
     }
     if (step !== "choose") {
-      console.log("[CardActionDialog] Not in choose step, skipping");
       return;
     }
 
@@ -725,21 +682,19 @@ export function CardActionDialog({
       isActionCard && !canPlayToProperty,
     ].filter(Boolean).length;
 
-    console.log("[CardActionDialog] Action count:", actionCount);
 
     if (actionCount === 1) {
       setAutoTriggered(true);
       if (canPlayToProperty && !isActionCard) {
-        console.log("[CardActionDialog] Auto-triggering property play");
         handlePlayToProperty();
       } else if (isActionCard && !canPlayToProperty) {
-        console.log("[CardActionDialog] Auto-triggering action play");
         handlePlayAction();
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const rentCardCount = (selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length;
   const footerButtons =
     step === "choose" ? (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -769,7 +724,9 @@ export function CardActionDialog({
     <BottomSheet
       isOpen={true}
       onClose={onClose}
-      title={t.game.playCard}
+      title={step === "selectRentCards"
+        ? (useSocialistTheme ? t.socialist.rent : t.actions.rent)
+        : t.game.playCard}
       height="h-auto"
       reference={(
         activeCard.type === CardType.ForceDeal || activeCard.type === CardType.SlyDeal ||
@@ -784,7 +741,16 @@ export function CardActionDialog({
       playSound={true}
     >
       <div className="mb-2 text-center">
-        <MovesLeft limit={settings.movesPerTurn} played={cardsPlayed} />
+        {step === "selectRentCards" && rentCardCount > movesLeft ? (
+          <span role="status" className="text-sm font-semibold text-[var(--ink-rent)]">
+            {fmt(t.cardActions.movesLeft, {
+              n: movesLeft,
+              moves: movesLeft === 1 ? t.common.move : t.common.moves,
+            })}
+          </span>
+        ) : (
+          <MovesLeft limit={settings.movesPerTurn} played={cardsPlayed} />
+        )}
       </div>
       {/* Card preview only on the initial "choose" step. Once the
           player has committed to playing the card and is now picking
@@ -797,30 +763,20 @@ export function CardActionDialog({
       )}
 
       {step === "choose" && (
-        <p className="text-gray-400 text-xs text-center">
+        <p className="text-[var(--ink-secondary)] text-xs text-center">
           💡 {t.game.addToBank}
         </p>
       )}
 
       {step === "selectColor" && (
         <div>
-          <p className="text-gray-300 text-sm mb-2">
+          <p className="text-[var(--ink-secondary)] text-sm mb-2">
             {activeCard.type === CardType.RentDual || activeCard.type === CardType.RentWild
               ? `${t.game.selectColor} to charge ${useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase()}:`
               : activeCard.type === CardType.PropertyWildcard
                 ? t.game.wildcardFlipInstruction
                 : `${t.game.selectColor}:`}
           </p>
-          {(rentMultiplier > 1 || selectedDtrCardIds.length > 0) &&
-            (activeCard.type === CardType.RentDual ||
-              activeCard.type === CardType.RentWild) && (
-              <div className="mb-2 p-2 bg-yellow-500/20 border border-yellow-500/50 rounded-lg">
-                <p className="text-yellow-300 text-xs font-semibold text-center">
-                  🎯 {useSocialistTheme ? t.socialist.rent : t.actions.rent} will be {rentMultiplier * Math.pow(2, selectedDtrCardIds.length)}x (Doubled!)
-                </p>
-              </div>
-            )}
-
           {/* Property wildcard play: use the same set-preview tile UI
               as the WildcardFlipDialog / WildcardAssignmentPrompt so
               the player gets the same useful info (set count, rent
@@ -931,50 +887,10 @@ export function CardActionDialog({
                       handleSelectColor(color);
                     }
                   }}
-                  className="rounded-lg flex flex-col items-center justify-center transition-transform hover:-translate-y-0.5"
-                  style={{
-                    position: "relative",
-                    padding: "10px 12px",
-                    background: `linear-gradient(180deg, ${PROPERTY_COLOR_HEX[color]} 0%, color-mix(in oklab, ${PROPERTY_COLOR_HEX[color]} 78%, #000) 100%)`,
-                    color:
-                      color === PC.Yellow ||
-                      color === PC.LightBlue ||
-                      color === PC.Utility
-                        ? "#1c1a14"
-                        : "#fff",
-                    fontFamily: "var(--font-display)",
-                    fontWeight: 700,
-                    fontSize: 12,
-                    letterSpacing: "0.06em",
-                    textTransform: "uppercase",
-                    border: "none",
-                    boxShadow: isBest
-                      ? "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(0,0,0,0.18), 0 0 0 2px var(--accent, #f0c14a), 0 4px 12px -2px rgba(0,0,0,0.5)"
-                      : "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(0,0,0,0.18), 0 1px 0 rgba(0,0,0,0.5), 0 4px 8px -2px rgba(0,0,0,0.4)",
-                    cursor: "pointer",
-                  }}
+                  className="deal-surface-card flex flex-col items-center justify-center gap-1 px-2 py-3 text-sm font-semibold hover:brightness-125"
+                  style={{ borderTop: `5px solid ${PROPERTY_COLOR_HEX[color]}` }}
                 >
-                  {isBest && (
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: 4,
-                        right: 4,
-                        background: "var(--accent, #f0c14a)",
-                        color: "#1a1208",
-                        fontFamily: "var(--font-mono)",
-                        fontSize: 8,
-                        letterSpacing: "0.08em",
-                        fontWeight: 800,
-                        padding: "1px 5px",
-                        borderRadius: 4,
-                        textTransform: "uppercase",
-                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4)",
-                      }}
-                    >
-                      {t.common.best}
-                    </span>
-                  )}
+                  {isBest && <span className="text-xs text-[var(--accent)]">{t.common.best}</span>}
                   <span>
                     {getPropertyColorLabel(t, color, useSocialistTheme)}
                   </span>
@@ -982,7 +898,7 @@ export function CardActionDialog({
                     <span className="text-xs mt-1 opacity-90">
                       ${finalRent}M {useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase()}
                       {combinedMultiplier > 1 && baseRent !== null && (
-                        <span className="ml-1 text-yellow-300">
+                        <span className="ml-1 text-[var(--ink-rent)]">
                           (${baseRent}M × {combinedMultiplier})
                         </span>
                       )}
@@ -1013,12 +929,12 @@ export function CardActionDialog({
 
       {step === "selectTarget" && (
         <div>
-          <p className="text-gray-300 text-sm mb-2">
+          <p className="text-[var(--ink-secondary)] text-sm mb-2">
             {useSocialistTheme ? `Select a ${t.socialist.player}:` : `${t.game.selectPlayer}:`}
           </p>
           <p
             style={{
-              color: "rgba(245,234,208,0.5)",
+              color: "var(--ink-secondary)",
               fontSize: 11,
               fontFamily: "var(--font-mono)",
               letterSpacing: "0.08em",
@@ -1052,21 +968,7 @@ export function CardActionDialog({
                   <button
                     key={opp.id}
                     onClick={() => handleSelectTarget(opp)}
-                    style={{
-                      width: "100%",
-                      padding: "10px 14px",
-                      borderRadius: 12,
-                      border: "1px solid rgba(255,255,255,0.06)",
-                      background:
-                        "linear-gradient(180deg, rgba(28,22,20,0.85) 0%, rgba(16,10,8,0.92) 100%)",
-                      color: "#f5ead0",
-                      cursor: "pointer",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 6,
-                      textAlign: "left",
-                      boxShadow: "var(--sh-object)",
-                    }}
+                    className="deal-surface-card flex w-full cursor-pointer flex-col gap-2 px-3 py-2 text-start hover:brightness-125"
                   >
                     <div
                       style={{
@@ -1090,7 +992,7 @@ export function CardActionDialog({
                         style={{
                           fontFamily: "var(--font-mono)",
                           fontSize: 11,
-                          color: "#7adb88",
+                          color: "var(--ink-money)",
                           fontVariantNumeric: "tabular-nums",
                           fontWeight: 700,
                         }}
@@ -1105,16 +1007,16 @@ export function CardActionDialog({
                         gap: 10,
                         fontFamily: "var(--font-mono)",
                         fontSize: 10,
-                        color: "rgba(245,234,208,0.6)",
+                        color: "var(--ink-secondary)",
                         letterSpacing: "0.04em",
                       }}
                     >
                       <span>
                         {handCount} card{handCount === 1 ? "" : "s"}
                       </span>
-                      <span style={{ color: "rgba(245,234,208,0.25)" }}>·</span>
+                      <span style={{ color: "var(--ink-muted)" }}>·</span>
                       <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <span style={{ color: "var(--accent, #f0c14a)" }}>
+                        <span style={{ color: "var(--accent)" }}>
                           {completeSets.length} complete
                         </span>
                         {completeSets.length > 0 && (
@@ -1138,13 +1040,13 @@ export function CardActionDialog({
                       </span>
                       {partialSets.length > 0 && (
                         <>
-                          <span style={{ color: "rgba(245,234,208,0.25)" }}>
+                          <span style={{ color: "var(--ink-muted)" }}>
                             ·
                           </span>
                           <span
                             style={{ display: "flex", alignItems: "center", gap: 4 }}
                           >
-                            <span style={{ color: "rgba(245,234,208,0.5)" }}>
+                            <span style={{ color: "var(--ink-secondary)" }}>
                               {partialSets.length} partial
                             </span>
                             <span style={{ display: "inline-flex", gap: 2 }}>
@@ -1179,12 +1081,12 @@ export function CardActionDialog({
 
       {step === "selectTargetCard" && selectedTarget && (
         <div>
-          <p className="text-gray-300 text-sm mb-2">
+          <p className="text-[var(--ink-secondary)] text-sm mb-2">
             {t.game.selectProperty} from {selectedTarget.name}:
           </p>
           <p
             style={{
-              color: "rgba(245,234,208,0.5)",
+              color: "var(--ink-secondary)",
               fontSize: 11,
               fontFamily: "var(--font-mono)",
               letterSpacing: "0.08em",
@@ -1213,12 +1115,12 @@ export function CardActionDialog({
 
       {step === "selectMyCard" && (
         <div>
-          <p className="text-gray-300 text-sm mb-2">
+          <p className="text-[var(--ink-secondary)] text-sm mb-2">
             {t.game.selectYourProperty}:
           </p>
           <p
             style={{
-              color: "rgba(245,234,208,0.5)",
+              color: "var(--ink-secondary)",
               fontSize: 11,
               fontFamily: "var(--font-mono)",
               letterSpacing: "0.08em",
@@ -1278,38 +1180,19 @@ export function CardActionDialog({
       )}
 
       {step === "selectRentCards" && (
-        <div className="flex flex-col items-center space-y-4 px-4 w-full">
-          <div className="w-full text-left">
-            <h3 className="text-lg font-semibold text-white mb-2">
-              {useSocialistTheme ? t.socialist.collectLevyTitle : t.cardActions.playRentCards}
-            </h3>
-            
-            {useSocialistTheme && (
-              <div className="bg-yellow-500/10 border-l-4 border-yellow-500 p-2 text-sm italic text-yellow-200/80 mb-4">
-                "{t.socialist.levyFlavor}"
-              </div>
-            )}
-            
-            <p className="text-gray-300 text-sm">
-              {fmt(t.cardActions.rentIntro, {
-                rent: useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase(),
-                n: movesLeft,
-              })}
-            </p>
-          </div>
-
-          <div className="w-full bg-[#1A1A24] rounded-xl p-4 border border-white/5 flex flex-col items-center justify-center">
+        <div className="flex w-full flex-col items-center gap-3">
+          <div className="deal-surface-card w-full p-3 text-center tabular-nums" role="status">
             {selectedRentCardId ? (() => {
-                const multiplier = Math.pow(2, selectedDtrCardIds.length);
+                const multiplier = rentMultiplier * Math.pow(2, selectedDtrCardIds.length);
                 let baseRent = 0;
                 let isExactBase = false;
-                
+
                 const rCard = player.hand?.find(c => c.id === selectedRentCardId);
                 if (rCard) {
-                   const colors = rCard.type === CardType.RentDual ? (rCard.colors || []) : 
+                   const colors = rCard.type === CardType.RentDual ? (rCard.colors || []) :
                                   rCard.type === CardType.RentWild ? Object.values(PC).filter(c => c !== PC.Unassigned) : [];
                    const validColors = colors.filter(c => player.properties.some(s => s.color === c && s.cards.length > 0));
-                   
+
                    if (validColors.length === 1) {
                      baseRent = calculateRent(player, validColors[0]);
                      isExactBase = true;
@@ -1319,39 +1202,20 @@ export function CardActionDialog({
                      isExactBase = false;
                    }
                 }
-                
+
                 if (baseRent === 0) {
-                  return <div className="text-gray-400 italic text-sm py-4">No valid {useSocialistTheme ? t.socialist.properties : t.common.properties.toLowerCase()} to charge {useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase()}</div>;
+                  return <div className="text-[var(--ink-secondary)] italic text-sm py-4">No valid {useSocialistTheme ? t.socialist.properties : t.common.properties.toLowerCase()} to charge {useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase()}</div>;
                 }
-                
+
                 return (
-                  <div className="flex items-center justify-center gap-3 w-full">
-                    <div className="flex flex-col items-center bg-black/30 rounded-lg py-2 px-4 flex-1">
-                      <span className="text-[10px] text-gray-400 uppercase tracking-wider font-bold mb-0.5">{t.cardActions.base}</span>
-                      <span className="text-sm font-bold text-white">
-                        {!isExactBase && <span className="text-xs font-normal text-gray-400 mr-1">{t.cardActions.upTo}</span>}${baseRent}M
-                      </span>
-                    </div>
-                    
-                    <span className="text-lg text-gray-500 font-bold">×</span>
-                    
-                    <div className={`flex flex-col items-center rounded-lg py-2 px-4 flex-1 border ${selectedDtrCardIds.length > 0 ? 'bg-yellow-500/20 border-yellow-500/30' : 'bg-black/30 border-transparent'}`}>
-                      <span className={`text-[10px] uppercase tracking-wider font-bold mb-0.5 ${selectedDtrCardIds.length > 0 ? 'text-yellow-500' : 'text-gray-400'}`}>{t.cardActions.multiplier}</span>
-                      <span className={`text-sm font-bold ${selectedDtrCardIds.length > 0 ? 'text-yellow-400' : 'text-white'}`}>{multiplier}x</span>
-                    </div>
-                    
-                    <span className="text-lg text-gray-500 font-bold">=</span>
-                    
-                    <div className={`flex flex-col items-center rounded-lg py-2 px-4 flex-1 border ${selectedDtrCardIds.length > 0 ? 'bg-green-500/20 border-green-500/30 shadow-[0_0_10px_rgba(34,197,94,0.15)]' : 'bg-black/30 border-transparent'}`}>
-                      <span className={`text-[10px] uppercase tracking-wider font-bold mb-0.5 ${selectedDtrCardIds.length > 0 ? 'text-green-500' : 'text-gray-400'}`}>{t.cardActions.total}</span>
-                      <span className={`text-base font-bold ${selectedDtrCardIds.length > 0 ? 'text-green-400' : 'text-white'}`}>
-                        {!isExactBase && <span className="text-[10px] font-normal text-gray-400 mr-1">{t.cardActions.upTo}</span>}${baseRent * multiplier}M
-                      </span>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+                    {!isExactBase && <span>{t.cardActions.upTo}</span>}
+                    {multiplier > 1 && <span className="text-[var(--ink-secondary)]">${baseRent}M × {multiplier} =</span>}
+                    <strong className="text-lg text-[var(--ink-rent)]">${baseRent * multiplier}M</strong>
                   </div>
                 );
             })() : (
-              <div className="text-gray-400 italic text-sm py-4">Select a {useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase()} card to see total</div>
+              <span className="text-sm">{useSocialistTheme ? t.socialist.selectResources : t.prompts.selectCards}</span>
             )}
           </div>
 
@@ -1370,12 +1234,11 @@ export function CardActionDialog({
                   : selectedDtrCardIds.includes(c.id);
 
                 return (
-                  <GameCard
+                  <button
+                    type="button"
                     key={c.id}
-                    card={c}
-                    width={96}
-                    selected={isSelected}
-                    useSocialistTheme={useSocialistTheme}
+                    aria-pressed={isSelected}
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-3 py-2 text-sm font-semibold hover:bg-[var(--surface-hover)] aria-pressed:border-[var(--accent)] aria-pressed:text-[var(--accent)]"
                     onClick={() => {
                       if (isRentCard) {
                         if (selectedRentCardId === c.id) {
@@ -1391,7 +1254,14 @@ export function CardActionDialog({
                         }
                       }
                     }}
-                  />
+                  >
+                    {c.type === CardType.RentDual && c.colors?.map((color) => (
+                      <span key={color} className="size-3 rounded-full" style={{ background: PROPERTY_COLOR_HEX[color] }} />
+                    ))}
+                    {c.type === CardType.RentDual && c.colors?.length
+                      ? c.colors.map((color) => getPropertyColorLabel(t, color, useSocialistTheme)).join(" / ")
+                      : getCardTypeLabel(t, c.type, useSocialistTheme)}
+                  </button>
                 );
               })}
           </div>
@@ -1399,54 +1269,22 @@ export function CardActionDialog({
           <div className="flex flex-col gap-2 w-full mt-2">
             <button
               onClick={() => {
-                const totalSelected = (selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length;
-                if (totalSelected === 0) return;
-                if (totalSelected > movesLeft) return;
-                if (!selectedRentCardId && selectedDtrCardIds.length > 0) return;
-
-                if (selectedRentCardId) {
+                if (selectedRentCardId && rentCardCount <= movesLeft) {
                   proceedWithRentCard(selectedRentCardId);
-                } else {
-                  dispatchAll();
                 }
               }}
-              disabled={
-                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) === 0 ||
-                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > movesLeft ||
-                (!selectedRentCardId && selectedDtrCardIds.length > 0)
-              }
-              className={`flex-1 py-3 font-bold rounded-xl transition-colors ${
-                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > 0 &&
-                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) <= movesLeft &&
-                (selectedRentCardId || selectedDtrCardIds.length === 0)
-                  ? "bg-yellow-500 hover:bg-yellow-400 text-black"
-                  : "bg-gray-700 text-gray-400 cursor-not-allowed"
-              }`}
+              disabled={!selectedRentCardId || rentCardCount > movesLeft}
+              className="rounded-xl bg-[var(--accent)] py-3 font-bold text-black disabled:cursor-not-allowed disabled:bg-[var(--surface-inset)] disabled:text-[var(--ink-muted)]"
             >
-              {(!selectedRentCardId && selectedDtrCardIds.length > 0)
-                ? `Select a ${useSocialistTheme ? t.socialist.rent : t.actions.rent} card`
-                : t.game.playCard}
+              {t.game.playCard}
             </button>
-            {(!selectedRentCardId && selectedDtrCardIds.length > 0) && (
-              <p className="text-red-400 text-xs text-center">
-                You must select a {useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase()} card to use a multiplier.
-              </p>
-            )}
-            {((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > movesLeft && (
-              <p className="text-red-400 text-xs text-center">
-                {fmt(t.cardActions.movesLeft, {
-                  n: movesLeft,
-                  moves: movesLeft === 1 ? t.common.move : t.common.moves,
-                })}
-              </p>
-            )}
           </div>
         </div>
       )}
 
       {step === "selectTargetSet" && selectedTarget && (
         <div>
-          <p className="text-gray-300 text-sm mb-2">
+          <p className="text-[var(--ink-secondary)] text-sm mb-2">
             {t.game.selectCompleteSet} from {selectedTarget.name}:
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -1454,8 +1292,8 @@ export function CardActionDialog({
               <button
                 key={`${set.color}-${i}`}
                 onClick={() => handleSelectTargetSet(set.color)}
-                className="py-2 rounded-lg text-white font-semibold text-sm hover:opacity-80"
-                style={{ backgroundColor: PROPERTY_COLOR_HEX[set.color] }}
+                className="deal-surface-card py-3 font-semibold text-sm hover:brightness-125"
+                style={{ borderTop: `5px solid ${PROPERTY_COLOR_HEX[set.color]}` }}
               >
                 {getPropertyColorLabel(t, set.color, useSocialistTheme)}
               </button>
@@ -1499,7 +1337,7 @@ function ForceDealSwapStep({
   onConfirm: () => void;
 }) {
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // activeCard is the Force Deal action card itself — referenced
   // mostly so this prop is "used"; the real card-pickers below pull
   // from the player/opponent property sets.
@@ -1556,15 +1394,16 @@ function ForceDealSwapStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTarget?.id, validOpponents.length]);
 
+  const targetId = selectedTarget?.id;
   useEffect(() => {
     if (skipNextProgScroll.current) {
       skipNextProgScroll.current = false;
       return;
     }
     const el = targetRowRef.current;
-    if (!el || !selectedTarget) return;
+    if (!el || !targetId) return;
     const target = el.querySelector(
-      `[data-target-page-id="${selectedTarget.id}"]`,
+      `[data-target-page-id="${targetId}"]`,
     ) as HTMLElement | null;
     if (target) {
       target.scrollIntoView({
@@ -1573,24 +1412,13 @@ function ForceDealSwapStep({
         block: "nearest",
       });
     }
-  }, [selectedTarget?.id]);
+  }, [targetId]);
 
   const canConfirm =
     !!selectedTarget && !!selectedTargetCard && !!selectedMyCard;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <p
-        style={{
-          color: "rgba(245,234,208,0.7)",
-          fontSize: 13,
-          margin: 0,
-        }}
-      >
-        Pick a card to take and a card to give. Stats show each set's
-        current rent so you can compare directly.
-      </p>
-
       {/* ── Target tabs (multi-opponent only) ─────────────────── */}
       {validOpponents.length > 1 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -1600,24 +1428,8 @@ function ForceDealSwapStep({
               <button
                 key={opp.id}
                 onClick={() => onSelectTarget(opp)}
-                style={{
-                  padding: "5px 10px",
-                  borderRadius: 999,
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 10,
-                  letterSpacing: "0.12em",
-                  textTransform: "uppercase",
-                  background: active
-                    ? "var(--accent, #f0c14a)"
-                    : "rgba(255,255,255,0.06)",
-                  color: active ? "#1a1208" : "rgba(245,234,208,0.7)",
-                  border: "none",
-                  cursor: "pointer",
-                  fontWeight: active ? 700 : 500,
-                  boxShadow: active
-                    ? "inset 0 1px 0 rgba(255,255,255,0.4)"
-                    : "inset 0 0 0 1px rgba(255,255,255,0.06)",
-                }}
+                aria-pressed={active}
+                className="rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-3 py-2 text-xs font-semibold aria-pressed:border-[var(--accent)] aria-pressed:text-[var(--accent)]"
               >
                 {opp.name}
               </button>
@@ -1626,126 +1438,87 @@ function ForceDealSwapStep({
         </div>
       )}
 
-      {/* ── TAKE half: swipeable row of opponent card grids ───── */}
-      <div>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "baseline",
-            marginBottom: 6,
-          }}
-        >
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 10,
-              letterSpacing: "0.08em",
-              color: "rgba(245,234,208,0.55)",
-              textTransform: "uppercase",
-            }}
-          >
-            Take from {selectedTarget?.name ?? "—"}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-1 text-center">
+        <div className="deal-surface-inset pt-2">
+          <h3 className="text-sm font-semibold">{locale === "en" ? "Give" : t.cardActions.giveFromYourSets}</h3>
+          <div className="flex flex-wrap gap-2 max-h-[40dvh] overflow-y-auto p-2 justify-center">
+            {myCards.map((c) => (
+              <CardWithSetStats
+                key={c.id}
+                card={c}
+                player={player}
+                selected={selectedMyCard === c.id}
+                useSocialistTheme={useSocialistTheme}
+                onClick={() => onSelectMyCard(c.id)}
+              />
+            ))}
           </div>
-          {validOpponents.length > 1 && (
-            <div
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 9,
-                letterSpacing: "0.08em",
-                color: "rgba(245,234,208,0.35)",
-                textTransform: "uppercase",
-              }}
-            >
-              ← swipe →
-            </div>
-          )}
         </div>
-        <div
-          ref={targetRowRef}
-          style={{
-            display: "flex",
-            overflowX: validOpponents.length > 1 ? "auto" : "visible",
-            scrollSnapType:
-              validOpponents.length > 1 ? "x mandatory" : "none",
-            gap: 0,
-            // Padding so card shadows + selection rings don't get clipped
-            // at the snap boundary.
-            padding: "4px 0 8px",
-          }}
-          className="scrollbar-hide"
-        >
-          {validOpponents.map((opp) => {
-            const stealable = opp.properties
-              .filter((s) => !isSetComplete(s))
-              .flatMap((s) => s.cards);
-            return (
-              <div
-                key={opp.id}
-                data-target-page-id={opp.id}
-                style={{
-                  flex: "0 0 100%",
-                  width: "100%",
-                  scrollSnapAlign: "center",
-                  scrollSnapStop: "always",
-                }}
-              >
+
+        <span aria-hidden="true" className="pt-2 text-[var(--accent)]">↔</span>
+        <div className="deal-surface-inset pt-2">
+          <h3 className="text-sm font-semibold">
+            {locale === "en" ? "Get" : t.common.properties}
+            {validOpponents.length === 1 && ` · ${validOpponents[0].name}`}
+          </h3>
+          <div
+            ref={targetRowRef}
+            style={{
+              display: "flex",
+              overflowX: validOpponents.length > 1 ? "auto" : "visible",
+              scrollSnapType:
+                validOpponents.length > 1 ? "x mandatory" : "none",
+              gap: 0,
+              // Padding so card shadows + selection rings don't get clipped
+              // at the snap boundary.
+              padding: 0,
+            }}
+            className="scrollbar-hide"
+          >
+            {validOpponents.map((opp) => {
+              const stealable = opp.properties
+                .filter((s) => !isSetComplete(s))
+                .flatMap((s) => s.cards);
+              return (
                 <div
-                  className="flex flex-wrap gap-2 max-h-[28vh] overflow-y-auto p-2 justify-center"
+                  key={opp.id}
+                  data-target-page-id={opp.id}
+                  style={{
+                    flex: "0 0 100%",
+                    width: "100%",
+                    scrollSnapAlign: "center",
+                    scrollSnapStop: "always",
+                  }}
                 >
-                  {stealable.map((c) => (
-                    <CardWithSetStats
-                      key={c.id}
-                      card={c}
-                      player={opp}
-                      selected={
-                        selectedTarget?.id === opp.id &&
-                        selectedTargetCard === c.id
-                      }
-                      useSocialistTheme={useSocialistTheme}
-                      onClick={() => {
-                        if (selectedTarget?.id !== opp.id) {
-                          onSelectTarget(opp);
+                  <div
+                    className="flex flex-wrap gap-2 max-h-[40dvh] overflow-y-auto p-2 justify-center"
+                  >
+                    {stealable.map((c) => (
+                      <CardWithSetStats
+                        key={c.id}
+                        card={c}
+                        player={opp}
+                        selected={
+                          selectedTarget?.id === opp.id &&
+                          selectedTargetCard === c.id
                         }
-                        onSelectTargetCard(c.id);
-                      }}
-                    />
-                  ))}
+                        useSocialistTheme={useSocialistTheme}
+                        onClick={() => {
+                          if (selectedTarget?.id !== opp.id) {
+                            onSelectTarget(opp);
+                          }
+                          onSelectTargetCard(c.id);
+                        }}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {/* ── GIVE half: your cards ─────────────────────────────── */}
-      <div>
-        <div
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 10,
-            letterSpacing: "0.08em",
-            color: "rgba(245,234,208,0.55)",
-            textTransform: "uppercase",
-            marginBottom: 6,
-          }}
-        >
-          {t.cardActions.giveFromYourSets}
-        </div>
-        <div className="flex flex-wrap gap-2 max-h-[28vh] overflow-y-auto p-2 justify-center">
-          {myCards.map((c) => (
-            <CardWithSetStats
-              key={c.id}
-              card={c}
-              player={player}
-              selected={selectedMyCard === c.id}
-              useSocialistTheme={useSocialistTheme}
-              onClick={() => onSelectMyCard(c.id)}
-            />
-          ))}
-        </div>
       </div>
-
       {/* ── Confirm ───────────────────────────────────────────── */}
       <PrimaryButton
         onClick={onConfirm}

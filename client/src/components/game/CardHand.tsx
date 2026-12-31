@@ -7,7 +7,7 @@ import {
   type HandRenderItem,
   type TouchDropSpec,
 } from "../cards/FannedCards";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useLayoutEffect, useEffect, useRef, useState, useCallback } from "react";
 import { usePointerCardDrag } from "../../hooks/usePointerCardDrag";
 
 interface CardHandProps {
@@ -57,7 +57,7 @@ export function CardHand({
   // pointer-drag hook (desktop HoverFanHand / grid) and the touch-drag
   // system (mobile DragPeekHand).
   const cardByIdRef = useRef(new Map<string, Card>());
-  cardByIdRef.current = new Map(cards.map((c) => [c.id, c]));
+  useLayoutEffect(() => { cardByIdRef.current = new Map(cards.map((c) => [c.id, c])); }, [cards]);
 
   const handleCardDrop = useCallback(
     (card: Card, spec: TouchDropSpec) => {
@@ -75,7 +75,7 @@ export function CardHand({
   // ── Pointer-based card drag (mouse + touch) ───────────────────────
   const draggable = !disabled && !needsDiscard && onDragToBank !== undefined;
 
-  const fanCardWidth = fanMode === "hover" ? 116 : 96;
+  const fanCardWidth = fanMode === "hover" && cards.length < 6 ? 116 : 96;
   const fanCardHeight = Math.round(fanCardWidth * 1.5);
 
   const { startDrag } = usePointerCardDrag({
@@ -83,6 +83,80 @@ export function CardHand({
     onDragStart,
     onDragEnd,
   });
+
+  const CARD_WIDTH = 96; // w-24
+  const CARD_HEIGHT = 144; // h-36
+  const GAP = 8;
+
+  // Calculate layout: distribute cards across rows based on screen size
+  const numCards = cards.length;
+  let rowDistribution: number[] = [];
+
+  // Get container width to determine breakpoint
+  const [containerWidth, setContainerWidth] = useState(0);
+
+  useEffect(() => {
+    if (fanMode || !containerRef.current) return;
+
+    const updateWidth = () => {
+      setContainerWidth(containerRef.current!.offsetWidth);
+    };
+
+    updateWidth();
+    window.addEventListener("resize", updateWidth);
+    return () => window.removeEventListener("resize", updateWidth);
+  }, [fanMode]);
+
+  if (numCards === 0) {
+    rowDistribution = [];
+  } else {
+    // Determine max cards per row based on container width
+    let maxCardsPerRow: number;
+
+    if (containerWidth < 640) {
+      maxCardsPerRow = 4;
+    } else if (containerWidth < 1024) {
+      maxCardsPerRow = 7;
+    } else if (containerWidth < 1536) {
+      maxCardsPerRow = 10;
+    } else {
+      maxCardsPerRow = 12;
+    }
+
+    const MAX_ROWS = 2;
+
+    if (numCards <= maxCardsPerRow) {
+      rowDistribution = [numCards];
+    } else {
+      const numRows = Math.min(MAX_ROWS, Math.ceil(numCards / maxCardsPerRow));
+      const basePerRow = Math.floor(numCards / numRows);
+      const remainder = numCards % numRows;
+
+      rowDistribution = [];
+      for (let i = 0; i < numRows; i++) {
+        rowDistribution.push(basePerRow + (i < remainder ? 1 : 0));
+      }
+    }
+  }
+
+  const maxCardsInRow = Math.max(...rowDistribution, 0);
+
+  // Calculate scale to fit all cards
+  useEffect(() => {
+    if (fanMode || !containerRef.current || numCards === 0 || maxCardsInRow === 0) return;
+
+    const updateScale = () => {
+      const currentWidth = containerRef.current!.offsetWidth;
+      const requiredWidth =
+        maxCardsInRow * CARD_WIDTH + (maxCardsInRow - 1) * GAP;
+      const newScale = Math.min(1, currentWidth / requiredWidth);
+      setScale(newScale);
+    };
+
+    updateScale();
+    window.addEventListener("resize", updateScale);
+    return () => window.removeEventListener("resize", updateScale);
+  }, [numCards, maxCardsInRow, containerWidth, fanMode]);
 
   // ───────── Fan rendering (HoverFanHand desktop / DragPeekHand mobile) ─────
   if (fanMode) {
@@ -143,80 +217,6 @@ export function CardHand({
       </div>
     );
   }
-
-  const CARD_WIDTH = 96; // w-24
-  const CARD_HEIGHT = 144; // h-36
-  const GAP = 8;
-
-  // Calculate layout: distribute cards across rows based on screen size
-  const numCards = cards.length;
-  let rowDistribution: number[] = [];
-
-  // Get container width to determine breakpoint
-  const [containerWidth, setContainerWidth] = useState(0);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-
-    const updateWidth = () => {
-      setContainerWidth(containerRef.current!.offsetWidth);
-    };
-
-    updateWidth();
-    window.addEventListener("resize", updateWidth);
-    return () => window.removeEventListener("resize", updateWidth);
-  }, []);
-
-  if (numCards === 0) {
-    rowDistribution = [];
-  } else {
-    // Determine max cards per row based on container width
-    let maxCardsPerRow: number;
-
-    if (containerWidth < 640) {
-      maxCardsPerRow = 4;
-    } else if (containerWidth < 1024) {
-      maxCardsPerRow = 7;
-    } else if (containerWidth < 1536) {
-      maxCardsPerRow = 10;
-    } else {
-      maxCardsPerRow = 12;
-    }
-
-    const MAX_ROWS = 2;
-
-    if (numCards <= maxCardsPerRow) {
-      rowDistribution = [numCards];
-    } else {
-      const numRows = Math.min(MAX_ROWS, Math.ceil(numCards / maxCardsPerRow));
-      const basePerRow = Math.floor(numCards / numRows);
-      const remainder = numCards % numRows;
-
-      rowDistribution = [];
-      for (let i = 0; i < numRows; i++) {
-        rowDistribution.push(basePerRow + (i < remainder ? 1 : 0));
-      }
-    }
-  }
-
-  const maxCardsInRow = Math.max(...rowDistribution, 0);
-
-  // Calculate scale to fit all cards
-  useEffect(() => {
-    if (!containerRef.current || numCards === 0 || maxCardsInRow === 0) return;
-
-    const updateScale = () => {
-      const currentWidth = containerRef.current!.offsetWidth;
-      const requiredWidth =
-        maxCardsInRow * CARD_WIDTH + (maxCardsInRow - 1) * GAP;
-      const newScale = Math.min(1, currentWidth / requiredWidth);
-      setScale(newScale);
-    };
-
-    updateScale();
-    window.addEventListener("resize", updateScale);
-    return () => window.removeEventListener("resize", updateScale);
-  }, [numCards, maxCardsInRow, containerWidth]);
 
   const scaledCardWidth = CARD_WIDTH * scale;
   const scaledCardHeight = CARD_HEIGHT * scale;

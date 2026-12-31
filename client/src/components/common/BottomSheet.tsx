@@ -10,12 +10,16 @@
 // Both variants share the same dark-glass + accent-dot + drag-handle chrome.
 // Backdrop is clickable (close on outside-tap), and ESC closes too.
 
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { ReactNode } from "react";
 import { useSoundManager } from "../../hooks/useSoundManager";
 import { useLayout } from "../../hooks/useLayout";
 import { ModalCloseButton } from "./ModalCloseButton";
+
+// Only the foremost sheet handles Escape, including when it cannot close.
+const openSheets = new Set<symbol>();
 
 interface BottomSheetProps {
   isOpen: boolean;
@@ -55,15 +59,26 @@ export function BottomSheet({
     if (isOpen && playSound) play("buttonClick");
   }, [isOpen, playSound, play]);
 
-  // ESC closes (only when closable)
+  const dismiss = useEffectEvent(() => {
+    if (closable) onClose();
+  });
+
   useEffect(() => {
-    if (!isOpen || !closable) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    if (!isOpen) return;
+    const id = Symbol();
+    openSheets.add(id);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.repeat && !event.defaultPrevented &&
+          Array.from(openSheets).at(-1) === id) {
+        dismiss();
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, onClose, closable]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      openSheets.delete(id);
+    };
+  }, [isOpen]);
 
   // Shared header
   const header = (
@@ -73,9 +88,7 @@ export function BottomSheet({
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        borderBottom: "1px solid rgba(255,255,255,0.05)",
-        background:
-          "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 100%)",
+        borderBottom: "1px solid var(--surface-hairline)",
         flexShrink: 0,
       }}
     >
@@ -87,8 +100,8 @@ export function BottomSheet({
                 width: 8,
                 height: 8,
                 borderRadius: 999,
-                background: "var(--accent, #f0c14a)",
-                boxShadow: "0 0 8px var(--accent, #f0c14a)",
+                background: "var(--accent)",
+                boxShadow: "0 0 8px var(--accent)",
               }}
             />
             <span
@@ -97,7 +110,7 @@ export function BottomSheet({
                 fontSize: 16,
                 fontWeight: 700,
                 letterSpacing: "-0.01em",
-                color: "#f5ead0",
+                color: "var(--ink-primary)",
               }}
             >
               {title}
@@ -107,8 +120,9 @@ export function BottomSheet({
       </div>
       {reference && isModal && (
         <button type="button" aria-pressed={showReference} onClick={() => setShowReference(!showReference)}
-          className="cursor-pointer rounded-lg border border-white/20 px-3 py-1.5 text-xs aria-pressed:bg-amber-200/10 aria-pressed:text-amber-200">
-          {reference.title}
+          aria-label={reference.title} title={reference.title}
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-[var(--surface-hairline-strong)] aria-pressed:bg-[var(--surface-hover)] aria-pressed:text-[var(--accent)]">
+          {showReference ? <PanelLeftClose size={17} aria-hidden /> : <PanelLeftOpen size={17} aria-hidden />}
         </button>
       )}
       {closable && <ModalCloseButton onClick={onClose} />}
@@ -116,11 +130,11 @@ export function BottomSheet({
   );
 
   const baseShellStyle: React.CSSProperties = {
-    background: "linear-gradient(180deg, #1c1614 0%, #100a08 100%)",
-    color: "#f5ead0",
+    background: "var(--surface-popover)",
+    color: "var(--ink-primary)",
     fontFamily: "var(--font-ui)",
     boxShadow: "var(--sh-panel)",
-    border: "1px solid rgba(255, 220, 180, 0.08)",
+    border: "1px solid var(--surface-hairline-strong)",
     overflow: "hidden",
     display: "flex",
     flexDirection: "column",
@@ -152,6 +166,7 @@ export function BottomSheet({
             // ───── Centered modal (desktop / tablet ≥1024px) ─────
             <motion.div
               role="dialog"
+              aria-label={title}
               aria-modal="true"
               initial={{ opacity: 0, scale: 0.96, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -167,8 +182,8 @@ export function BottomSheet({
             >
               <div className="flex min-h-0" style={{ height: wide ? "85dvh" : undefined }}>
                 {wide && (
-                  <aside className="min-w-0 flex-1 overflow-y-auto border-e border-white/10 bg-black/20 p-4">
-                    <h2 className="mb-3 font-semibold text-amber-200">{reference.title}</h2>
+                  <aside className="min-w-0 flex-1 overflow-y-auto border-e border-[var(--surface-hairline)] bg-[var(--surface-tray)] p-4">
+                    <h2 className="mb-3 font-semibold text-[var(--accent)]">{reference.title}</h2>
                     {reference.content}
                   </aside>
                 )}
@@ -187,7 +202,7 @@ export function BottomSheet({
                     <div
                       style={{
                         padding: "14px 22px",
-                        borderTop: "1px solid rgba(255,255,255,0.05)",
+                        borderTop: "1px solid var(--surface-hairline)",
                         flexShrink: 0,
                       }}
                     >
@@ -201,6 +216,7 @@ export function BottomSheet({
             // ───── Bottom sheet (mobile / compact) ─────
             <motion.div
               role="dialog"
+              aria-label={title}
               aria-modal="true"
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
@@ -209,7 +225,7 @@ export function BottomSheet({
               className={`fixed bottom-0 left-0 right-0 mx-auto z-[110] w-full ${maxWidth} ${height}`}
               style={{
                 ...baseShellStyle,
-                maxHeight: reference ? "90dvh" : undefined,
+                maxHeight: "90dvh",
                 borderTopLeftRadius: 18,
                 borderTopRightRadius: 18,
                 borderBottomLeftRadius: 0,
@@ -226,8 +242,8 @@ export function BottomSheet({
                 }}
               >
                 {reference && (
-                  <details className="mb-3 rounded-xl border border-white/10 bg-black/20 px-3 open:pb-3">
-                    <summary className="cursor-pointer py-3 text-sm font-semibold text-amber-200">{reference.title}</summary>
+                  <details className="mb-3 deal-surface-inset px-3 open:pb-3">
+                    <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--accent)]">{reference.title}</summary>
                     {reference.content}
                   </details>
                 )}
@@ -237,7 +253,7 @@ export function BottomSheet({
                 <div
                   style={{
                     padding: "12px 18px",
-                    borderTop: "1px solid rgba(255,255,255,0.05)",
+                    borderTop: "1px solid var(--surface-hairline)",
                     flexShrink: 0,
                   }}
                 >

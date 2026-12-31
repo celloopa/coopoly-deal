@@ -17,9 +17,10 @@ interface Props {
   open: boolean;
   onToggle: () => void;
   inline?: boolean;
+  docked?: boolean;
 }
 
-export function TurnSummary({ rolls, history, open, onToggle, inline }: Props) {
+export function TurnSummary({ rolls, history, open, onToggle, inline, docked }: Props) {
   const { t } = useI18n();
   const theme = !!useGameStore((s) => s.useSocialistTheme);
   const feed = useRef<HTMLDivElement>(null);
@@ -81,19 +82,19 @@ export function TurnSummary({ rolls, history, open, onToggle, inline }: Props) {
         aria-label="Turn summary"
         aria-expanded={open}
         onClick={onToggle}
-        className={`flex items-center justify-center gap-2 rounded-lg border cursor-pointer text-xs font-semibold ${inline ? "mb-2 px-3 h-8" : "size-8 shrink-0"} ${open ? "border-amber-300/50 text-amber-200 bg-amber-400/15" : "border-white/10 bg-black/35 text-white/90 hover:bg-black/50"}`}
+        className={`flex items-center justify-center rounded-lg border cursor-pointer text-xs font-semibold ${inline ? "mb-2 px-3 h-8 gap-2" : docked ? "h-7 px-2.5 gap-1.5" : "size-8 shrink-0"} ${open ? "border-amber-300/50 text-amber-200 bg-amber-400/15" : "border-(--surface-hairline) text-(--ink-secondary) hover:bg-(--surface-hover)"}`}
       >
         <History size={16} />
-        {inline && "Turn summary"}
+        {docked ? "Last" : inline && "Turn summary"}
       </button>
       {open && (
         <aside
           aria-label="Turn summary"
-          className={`text-left rounded-xl border border-white/15 bg-[#121a20] text-white shadow-xl ${inline ? "mb-3" : "absolute top-full mt-2 right-0 z-50"}`}
+          className={`text-left rounded-xl deal-surface-popover ${inline ? "mb-3" : docked ? "absolute bottom-0 right-full mr-2 z-50" : "absolute top-full mt-2 right-0 z-50"}`}
           style={{ width: inline ? "100%" : "min(340px, calc(100vw - 44px))" }}
         >
           {!inline && (
-            <div className="flex items-center justify-between pl-3 border-b border-white/10 text-sm font-semibold">
+            <div className="flex items-center justify-between pl-3 border-b border-(--surface-hairline) text-sm font-semibold">
               Turn summary
               <button
                 type="button"

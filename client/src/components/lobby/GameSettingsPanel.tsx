@@ -1,6 +1,5 @@
 // GameSettingsPanel — host-controlled game-rules toggles with rule set
-// selector. Dark inset card with cream/accent text, Bricolage display
-// heading, JetBrains-Mono labels, accent-colored active states.
+// selector. Range controls flow into columns when the panel has room.
 
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -31,25 +30,25 @@ interface GameSettingsPanelProps {
 
 const LABEL_STYLE: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
-  fontSize: 10,
+  fontSize: 12,
   letterSpacing: "0.06em",
   textTransform: "uppercase",
-  color: "rgba(245,234,208,0.55)",
+  color: "var(--ink-secondary)",
   fontWeight: 600,
 };
 
 const ROW_LABEL_STYLE: React.CSSProperties = {
   fontFamily: "var(--font-ui)",
-  fontSize: 13,
+  fontSize: 14,
   fontWeight: 600,
-  color: "#f5ead0",
+  color: "var(--ink-primary)",
   lineHeight: 1.25,
 };
 
 const ROW_HINT_STYLE: React.CSSProperties = {
   fontFamily: "var(--font-ui)",
-  fontSize: 11,
-  color: "rgba(245,234,208,0.5)",
+  fontSize: 12,
+  color: "var(--ink-secondary)",
   marginTop: 2,
   lineHeight: 1.3,
 };
@@ -116,19 +115,13 @@ export function GameSettingsPanel({
     saveCustomRuleSets(updated);
   };
 
-  const accent = "var(--accent, #f0c14a)";
+  const accent = "var(--accent)";
 
   return (
-    <div
-      style={{
-        borderRadius: 12,
-        background: "rgba(0,0,0,0.18)",
-        border: "1px solid rgba(255,255,255,0.06)",
-        overflow: "hidden",
-      }}
-    >
+    <div className="deal-settings-group">
       <button
         type="button"
+        aria-expanded={isExpanded}
         onClick={() => setIsExpanded(!isExpanded)}
         style={{
           width: "100%",
@@ -139,7 +132,7 @@ export function GameSettingsPanel({
           background: "transparent",
           border: "none",
           cursor: "pointer",
-          color: "#f5ead0",
+          color: "var(--ink-primary)",
         }}
       >
         <span
@@ -167,7 +160,7 @@ export function GameSettingsPanel({
                 fontSize: 9,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
-                color: "rgba(245,234,208,0.4)",
+                color: "var(--ink-muted)",
               }}
             >
               {t.gameSettings.hostOnly}
@@ -196,7 +189,7 @@ export function GameSettingsPanel({
                 flexDirection: "column",
                 gap: 16,
                 padding: "12px 16px 16px",
-                borderTop: "1px solid rgba(255,255,255,0.06)",
+                borderTop: "1px solid var(--surface-hairline)",
               }}
             >
               {/* ── Room visibility ── */}
@@ -220,7 +213,7 @@ export function GameSettingsPanel({
                       <Globe
                         className="w-3.5 h-3.5"
                         style={{
-                          color: isPublic ? accent : "rgba(245,234,208,0.5)",
+                          color: isPublic ? accent : "var(--ink-secondary)",
                           flexShrink: 0,
                         }}
                       />
@@ -256,14 +249,14 @@ export function GameSettingsPanel({
                     const active = activeRuleSetId === ruleSet.id;
                     const canDelete = !ruleSet.builtIn && isHost;
                     const pillBg = active
-                      ? "linear-gradient(180deg, var(--accent, #f0c14a) 0%, color-mix(in oklab, var(--accent, #f0c14a) 70%, #000) 100%)"
-                      : "rgba(255,255,255,0.05)";
+                      ? "var(--accent)"
+                      : "var(--surface-inset)";
                     const pillBorder = active
                       ? "transparent"
-                      : "rgba(255,255,255,0.08)";
+                      : "var(--surface-hairline)";
                     const pillColor = active
                       ? "#1a1208"
-                      : "rgba(245,234,208,0.7)";
+                      : "var(--ink-secondary)";
                     const pillShadow = active
                       ? "inset 0 1px 0 rgba(255,255,255,0.4)"
                       : "none";
@@ -280,12 +273,13 @@ export function GameSettingsPanel({
                       >
                         <button
                           type="button"
+                          aria-pressed={active}
                           onClick={() => isHost && applyRuleSet(ruleSet)}
                           disabled={!isHost}
                           style={{
                             padding: "6px 10px",
                             fontFamily: "var(--font-mono)",
-                            fontSize: 10,
+                            fontSize: 12,
                             letterSpacing: "0.06em",
                             textTransform: "uppercase",
                             fontWeight: 700,
@@ -309,7 +303,7 @@ export function GameSettingsPanel({
                             style={{
                               padding: "0 7px",
                               border: "none",
-                              borderLeft: `1px solid ${active ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.06)"}`,
+                              borderLeft: `1px solid ${active ? "var(--surface-hairline-strong)" : "var(--surface-hairline)"}`,
                               background: pillBg,
                               color: pillColor,
                               cursor: "pointer",
@@ -337,7 +331,7 @@ export function GameSettingsPanel({
                           alignItems: "stretch",
                           borderRadius: 8,
                           overflow: "hidden",
-                          border: "1px solid rgba(255,255,255,0.15)",
+                          border: "1px solid var(--surface-hairline-strong)",
                         }}
                       >
                         <input
@@ -363,10 +357,10 @@ export function GameSettingsPanel({
                             width: 90,
                             padding: "5px 8px",
                             border: "none",
-                            background: "rgba(0,0,0,0.3)",
-                            color: "#f5ead0",
+                            background: "var(--surface-inset)",
+                            color: "var(--ink-primary)",
                             fontFamily: "var(--font-mono)",
-                            fontSize: 10,
+                            fontSize: 12,
                             letterSpacing: "0.06em",
                             outline: "none",
                           }}
@@ -379,13 +373,13 @@ export function GameSettingsPanel({
                           style={{
                             padding: "0 8px",
                             border: "none",
-                            borderLeft: "1px solid rgba(255,255,255,0.08)",
+                            borderLeft: "1px solid var(--surface-hairline)",
                             background: newRuleSetName.trim()
-                              ? "var(--accent, #f0c14a)"
-                              : "rgba(255,255,255,0.05)",
+                              ? "var(--accent)"
+                              : "var(--surface-inset)",
                             color: newRuleSetName.trim()
                               ? "#1a1208"
-                              : "rgba(245,234,208,0.25)",
+                              : "var(--ink-muted)",
                             fontFamily: "var(--font-mono)",
                             fontSize: 9,
                             fontWeight: 700,
@@ -407,13 +401,13 @@ export function GameSettingsPanel({
                           padding: "6px 10px",
                           borderRadius: 8,
                           fontFamily: "var(--font-mono)",
-                          fontSize: 10,
+                          fontSize: 12,
                           letterSpacing: "0.06em",
                           textTransform: "uppercase",
                           fontWeight: 700,
-                          border: "1px dashed rgba(255,255,255,0.15)",
+                          border: "1px dashed var(--surface-hairline-strong)",
                           background: "transparent",
-                          color: "rgba(245,234,208,0.5)",
+                          color: "var(--ink-secondary)",
                           cursor: isHost ? "pointer" : "default",
                         }}
                       >
@@ -424,72 +418,12 @@ export function GameSettingsPanel({
                 </div>
               </div>
 
-              {/* ── Max hand size ── */}
-              <div>
-                <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
-                  {t.gameSettings.maxHandSize}
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                  }}
-                >
-                  <input
-                    type="range"
-                    min="7"
-                    max="15"
-                    value={
-                      settings.maxHandSize === 999 ? 15 : settings.maxHandSize
-                    }
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value);
-                      updateSetting("maxHandSize", val === 15 ? 999 : val);
-                    }}
-                    disabled={!isHost}
-                    style={{
-                      flex: 1,
-                      accentColor: "var(--accent, #f0c14a)",
-                      opacity: isHost ? 1 : 0.4,
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontFamily: "var(--font-display)",
-                      fontWeight: 700,
-                      fontSize: 14,
-                      color: "#f5ead0",
-                      width: 36,
-                      textAlign: "center",
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
-                    {settings.maxHandSize === 999 ? "∞" : settings.maxHandSize}
-                  </span>
-                </div>
-              </div>
-
-              {/* ── Turn timer ── */}
-              <div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    marginBottom: 6,
-                  }}
-                >
-                  <span style={LABEL_STYLE}>{t.gameSettings.turnTimer}</span>
-                  <CheckTile
-                    checked={settings.turnTimer > 0}
-                    onChange={(next) =>
-                      updateSetting("turnTimer", next ? 60 : 0)
-                    }
-                    disabled={!isHost}
-                  />
-                </div>
-                {settings.turnTimer > 0 && (
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-4 [&_input]:min-w-0">
+                {/* ── Max hand size ── */}
+                <div>
+                  <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
+                    {t.gameSettings.maxHandSize}
+                  </div>
                   <div
                     style={{
                       display: "flex",
@@ -499,17 +433,19 @@ export function GameSettingsPanel({
                   >
                     <input
                       type="range"
-                      min="10"
-                      max="120"
-                      step="10"
-                      value={settings.turnTimer}
+                      min="7"
+                      max="15"
+                      value={
+                        settings.maxHandSize === 999 ? 15 : settings.maxHandSize
+                      }
                       onChange={(e) => {
-                        updateSetting("turnTimer", parseInt(e.target.value));
+                        const val = parseInt(e.target.value);
+                        updateSetting("maxHandSize", val === 15 ? 999 : val);
                       }}
                       disabled={!isHost}
                       style={{
                         flex: 1,
-                        accentColor: "var(--accent, #f0c14a)",
+                        accentColor: "var(--accent)",
                         opacity: isHost ? 1 : 0.4,
                       }}
                     />
@@ -518,159 +454,219 @@ export function GameSettingsPanel({
                         fontFamily: "var(--font-display)",
                         fontWeight: 700,
                         fontSize: 14,
-                        color: "#f5ead0",
+                        color: "var(--ink-primary)",
                         width: 36,
                         textAlign: "center",
                         fontVariantNumeric: "tabular-nums",
                       }}
                     >
-                      {settings.turnTimer}s
+                      {settings.maxHandSize === 999 ? "∞" : settings.maxHandSize}
                     </span>
                   </div>
-                )}
-              </div>
+                </div>
 
-              {/* ── Moves per turn ── */}
-              <div>
-                <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
-                  {t.gameSettings.movesPerTurn}
-                </div>
-                <div style={ROW_HINT_STYLE}>
-                  {t.gameSettings.movesPerTurnHint}
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    marginTop: 6,
-                  }}
-                >
-                  <input
-                    type="range"
-                    min="1"
-                    max="5"
-                    value={settings.movesPerTurn}
-                    onChange={(e) => {
-                      updateSetting("movesPerTurn", parseInt(e.target.value));
-                    }}
-                    disabled={!isHost}
+                {/* ── Turn timer ── */}
+                <div>
+                  <div
                     style={{
-                      flex: 1,
-                      accentColor: "var(--accent, #f0c14a)",
-                      opacity: isHost ? 1 : 0.4,
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontFamily: "var(--font-display)",
-                      fontWeight: 700,
-                      fontSize: 14,
-                      color: "#f5ead0",
-                      width: 36,
-                      textAlign: "center",
-                      fontVariantNumeric: "tabular-nums",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      marginBottom: 6,
                     }}
                   >
-                    {settings.movesPerTurn}
-                  </span>
+                    <span style={LABEL_STYLE}>{t.gameSettings.turnTimer}</span>
+                    <CheckTile
+                      checked={settings.turnTimer > 0}
+                      onChange={(next) =>
+                        updateSetting("turnTimer", next ? 60 : 0)
+                      }
+                      disabled={!isHost}
+                    />
+                  </div>
+                  {settings.turnTimer > 0 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
+                      }}
+                    >
+                      <input
+                        type="range"
+                        min="10"
+                        max="120"
+                        step="10"
+                        value={settings.turnTimer}
+                        onChange={(e) => {
+                          updateSetting("turnTimer", parseInt(e.target.value));
+                        }}
+                        disabled={!isHost}
+                        style={{
+                          flex: 1,
+                          accentColor: "var(--accent)",
+                          opacity: isHost ? 1 : 0.4,
+                        }}
+                      />
+                      <span
+                        style={{
+                          fontFamily: "var(--font-display)",
+                          fontWeight: 700,
+                          fontSize: 14,
+                          color: "var(--ink-primary)",
+                          width: 36,
+                          textAlign: "center",
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        {settings.turnTimer}s
+                      </span>
+                    </div>
+                  )}
                 </div>
-              </div>
 
-              {/* ── Sets to win ── */}
-              <div>
-                <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
-                  {t.gameSettings.setsToWin}
-                </div>
-                <div style={ROW_HINT_STYLE}>
-                  {t.gameSettings.setsToWinHint}
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    marginTop: 6,
-                  }}
-                >
-                  <input
-                    type="range"
-                    min="1"
-                    max="5"
-                    value={settings.setsToWin}
-                    onChange={(e) => {
-                      updateSetting("setsToWin", parseInt(e.target.value));
-                    }}
-                    disabled={!isHost}
+                {/* ── Moves per turn ── */}
+                <div>
+                  <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
+                    {t.gameSettings.movesPerTurn}
+                  </div>
+                  <div style={ROW_HINT_STYLE}>
+                    {t.gameSettings.movesPerTurnHint}
+                  </div>
+                  <div
                     style={{
-                      flex: 1,
-                      accentColor: "var(--accent, #f0c14a)",
-                      opacity: isHost ? 1 : 0.4,
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontFamily: "var(--font-display)",
-                      fontWeight: 700,
-                      fontSize: 14,
-                      color: "#f5ead0",
-                      width: 36,
-                      textAlign: "center",
-                      fontVariantNumeric: "tabular-nums",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      marginTop: 6,
                     }}
                   >
-                    {settings.setsToWin}
-                  </span>
+                    <input
+                      type="range"
+                      min="1"
+                      max="5"
+                      value={settings.movesPerTurn}
+                      onChange={(e) => {
+                        updateSetting("movesPerTurn", parseInt(e.target.value));
+                      }}
+                      disabled={!isHost}
+                      style={{
+                        flex: 1,
+                        accentColor: "var(--accent)",
+                        opacity: isHost ? 1 : 0.4,
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontFamily: "var(--font-display)",
+                        fontWeight: 700,
+                        fontSize: 14,
+                        color: "var(--ink-primary)",
+                        width: 36,
+                        textAlign: "center",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {settings.movesPerTurn}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              {/* ── Draw cards per turn ── */}
-              <div>
-                <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
-                  {t.gameSettings.drawCardsPerTurn}
-                </div>
-                <div style={ROW_HINT_STYLE}>
-                  {t.gameSettings.drawCardsPerTurnHint}
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    marginTop: 6,
-                  }}
-                >
-                  <input
-                    type="range"
-                    min="1"
-                    max="5"
-                    value={settings.drawCardsPerTurn}
-                    onChange={(e) => {
-                      updateSetting(
-                        "drawCardsPerTurn",
-                        parseInt(e.target.value),
-                      );
-                    }}
-                    disabled={!isHost}
+                {/* ── Sets to win ── */}
+                <div>
+                  <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
+                    {t.gameSettings.setsToWin}
+                  </div>
+                  <div style={ROW_HINT_STYLE}>
+                    {t.gameSettings.setsToWinHint}
+                  </div>
+                  <div
                     style={{
-                      flex: 1,
-                      accentColor: "var(--accent, #f0c14a)",
-                      opacity: isHost ? 1 : 0.4,
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontFamily: "var(--font-display)",
-                      fontWeight: 700,
-                      fontSize: 14,
-                      color: "#f5ead0",
-                      width: 36,
-                      textAlign: "center",
-                      fontVariantNumeric: "tabular-nums",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      marginTop: 6,
                     }}
                   >
-                    {settings.drawCardsPerTurn}
-                  </span>
+                    <input
+                      type="range"
+                      min="1"
+                      max="5"
+                      value={settings.setsToWin}
+                      onChange={(e) => {
+                        updateSetting("setsToWin", parseInt(e.target.value));
+                      }}
+                      disabled={!isHost}
+                      style={{
+                        flex: 1,
+                        accentColor: "var(--accent)",
+                        opacity: isHost ? 1 : 0.4,
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontFamily: "var(--font-display)",
+                        fontWeight: 700,
+                        fontSize: 14,
+                        color: "var(--ink-primary)",
+                        width: 36,
+                        textAlign: "center",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {settings.setsToWin}
+                    </span>
+                  </div>
+                </div>
+
+                {/* ── Draw cards per turn ── */}
+                <div>
+                  <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
+                    {t.gameSettings.drawCardsPerTurn}
+                  </div>
+                  <div style={ROW_HINT_STYLE}>
+                    {t.gameSettings.drawCardsPerTurnHint}
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      marginTop: 6,
+                    }}
+                  >
+                    <input
+                      type="range"
+                      min="1"
+                      max="5"
+                      value={settings.drawCardsPerTurn}
+                      onChange={(e) => {
+                        updateSetting(
+                          "drawCardsPerTurn",
+                          parseInt(e.target.value),
+                        );
+                      }}
+                      disabled={!isHost}
+                      style={{
+                        flex: 1,
+                        accentColor: "var(--accent)",
+                        opacity: isHost ? 1 : 0.4,
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontFamily: "var(--font-display)",
+                        fontWeight: 700,
+                        fontSize: 14,
+                        color: "var(--ink-primary)",
+                        width: 36,
+                        textAlign: "center",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {settings.drawCardsPerTurn}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -717,7 +713,7 @@ export function GameSettingsPanel({
                 <div style={{ ...LABEL_STYLE, marginBottom: 6 }}>
                   {t.gameSettings.botSpeed}
                 </div>
-                <div style={{ display: "flex", gap: 6 }}>
+                <div className="flex flex-wrap gap-2">
                   {(["slow", "normal", "fast", "instant"] as const).map(
                     (speed) => {
                       const active = settings.botSpeed === speed;
@@ -733,33 +729,8 @@ export function GameSettingsPanel({
                           type="button"
                           onClick={() => updateSetting("botSpeed", speed)}
                           disabled={!isHost}
-                          style={{
-                            flex: 1,
-                            padding: "6px 8px",
-                            borderRadius: 8,
-                            fontFamily: "var(--font-mono)",
-                            fontSize: 10,
-                            letterSpacing: "0.06em",
-                            textTransform: "uppercase",
-                            fontWeight: 700,
-                            border: "1px solid",
-                            borderColor: active
-                              ? "transparent"
-                              : "rgba(255,255,255,0.08)",
-                            background: active
-                              ? "linear-gradient(180deg, var(--accent, #f0c14a) 0%, color-mix(in oklab, var(--accent, #f0c14a) 70%, #000) 100%)"
-                              : "rgba(255,255,255,0.05)",
-                            color: active
-                              ? "#1a1208"
-                              : "rgba(245,234,208,0.7)",
-                            cursor: isHost ? "pointer" : "not-allowed",
-                            opacity: isHost ? 1 : 0.5,
-                            boxShadow: active
-                              ? "inset 0 1px 0 rgba(255,255,255,0.4)"
-                              : "none",
-                            transition:
-                              "background var(--d-quick) var(--ease-out-soft)",
-                          }}
+                          aria-pressed={active}
+                          className="min-h-9 flex-1 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-3 text-xs font-semibold text-[var(--ink-secondary)] aria-pressed:border-[var(--accent)] aria-pressed:text-[var(--accent)] disabled:opacity-60"
                         >
                           {speedLabels[speed]}
                         </button>

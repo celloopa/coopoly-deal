@@ -1,3 +1,9 @@
+import {
+  scoreBus,
+  scoreEvent,
+  tensionEvent,
+  type TableCue,
+} from "./tableScore";
 import { useEffect, useRef, useState, useCallback } from "react";
 
 const MUSIC_TRACKS = [
@@ -19,18 +25,28 @@ const bufferCache = new Map<string, AudioBuffer>();
 async function loadTrack(
   ctx: AudioContext,
   url: string,
+  signal: AbortSignal,
 ): Promise<AudioBuffer> {
   const cached = bufferCache.get(url);
-  if (cached) return cached;
+  if (cached) {
+    bufferCache.delete(url);
+    bufferCache.set(url, cached);
+    return cached;
+  }
 
-  const resp = await fetch(url);
+  const resp = await fetch(url, { signal });
+  if (!resp.ok) throw new Error(`Music request failed (${resp.status})`);
   const arrayBuf = await resp.arrayBuffer();
   const audioBuf = await ctx.decodeAudioData(arrayBuf);
+  signal.throwIfAborted();
   bufferCache.set(url, audioBuf);
+  if (bufferCache.size > 6)
+    bufferCache.delete(bufferCache.keys().next().value!);
   return audioBuf;
 }
 
 export function useBackgroundMusic() {
+  const score = useRef<ReturnType<typeof scoreBus> | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
   const gainRef = useRef<GainNode | null>(null);
@@ -49,15 +65,30 @@ export function useBackgroundMusic() {
 
   // Stable ref so callbacks always see the latest track index.
   const trackIndexRef = useRef(currentTrackIndex);
-  trackIndexRef.current = currentTrackIndex;
 
   const isPlayingRef = useRef(false);
-  isPlayingRef.current = isPlaying;
+  useEffect(() => {
+    trackIndexRef.current = currentTrackIndex;
+    isPlayingRef.current = isPlaying;
+  }, [currentTrackIndex, isPlaying]);
+  useEffect(() => {
+    function cue(e: Event) {
+      if (sourceRef.current && !document.hidden)
+        score.current?.cue((e as CustomEvent<TableCue>).detail);
+    }
+    function syncTension() {
+      if (sourceRef.current) score.current?.tension();
+    }
+    window.addEventListener(tensionEvent, syncTension);
+    window.addEventListener(scoreEvent, cue);
+    return () => {
+      window.removeEventListener(tensionEvent, syncTension);
+      window.removeEventListener(scoreEvent, cue);
+    };
+  }, []);
 
-  // Generation counter — incremented every time playTrack is called.
-  // After the async `loadTrack`, we bail out if the generation has
-  // changed, preventing orphaned AudioBufferSourceNodes from playing.
-  const playGenRef = useRef(0);
+  // Abort the fetch and invalidate any pending resume/decode on pause or skip.
+  const request = useRef<AbortController | null>(null);
 
   // ── helpers ──────────────────────────────────────────────────────
 
@@ -68,12 +99,16 @@ export function useBackgroundMusic() {
       gain.gain.value = volume;
       gain.connect(ctxRef.current.destination);
       gainRef.current = gain;
+      score.current = scoreBus(ctxRef.current, gain);
     }
     return ctxRef.current;
-  }, []); // volume is only the initial value; updates go via the effect below
+  }, [volume]);
 
   /** Stop the currently-playing source node (if any) without changing state. */
   const stopSource = useCallback(() => {
+    request.current?.abort();
+    request.current = null;
+    score.current?.reset();
     if (sourceRef.current) {
       try {
         sourceRef.current.onended = null; // detach to avoid re-triggering advance
@@ -90,45 +125,45 @@ export function useBackgroundMusic() {
   const playTrack = useCallback(
     async (trackUrl: string, offset = 0) => {
       const ctx = getOrCreateCtx();
-      if (ctx.state === "suspended") {
-        await ctx.resume();
-      }
-
       stopSource();
-
-      // Capture a generation token. If another playTrack call fires
-      // while we await loadTrack, our token will be stale and we bail
-      // out — preventing an orphaned source node from playing.
-      const gen = ++playGenRef.current;
-
+      request.current = new AbortController();
+      const { signal } = request.current;
+      offsetRef.current = offset;
+      isPlayingRef.current = true;
+      setIsPlaying(true);
       try {
-        const buffer = await loadTrack(ctx, trackUrl);
+        if (ctx.state === "suspended") await ctx.resume();
+        if (signal.aborted) return;
+        const buffer = await loadTrack(ctx, trackUrl, signal);
 
         // Stale call — a newer playTrack superseded us during the await.
-        if (gen !== playGenRef.current) return;
+        if (signal.aborted) return;
 
         const source = ctx.createBufferSource();
         source.buffer = buffer;
-        source.connect(gainRef.current!);
+        source.connect(score.current!.input);
 
         // When the track ends naturally, advance to the next one.
         source.onended = () => {
+          source.onended = null;
+          source.disconnect();
           // Only advance if we didn't manually stop (pause / skip).
           if (sourceRef.current === source) {
+            score.current?.reset();
             sourceRef.current = null;
             offsetRef.current = 0;
-            setCurrentTrackIndex(
-              (prev) => (prev + 1) % MUSIC_TRACKS.length,
-            );
+            setCurrentTrackIndex((prev) => (prev + 1) % MUSIC_TRACKS.length);
           }
         };
 
-        source.start(0, offset);
         sourceRef.current = source;
+        source.start(0, offset);
+        score.current?.tension();
         startedAtRef.current = ctx.currentTime;
-        offsetRef.current = offset;
-        setIsPlaying(true);
       } catch (err) {
+        if (signal.aborted) return;
+        stopSource();
+        isPlayingRef.current = false;
         console.log("Music playback failed:", err);
         setIsPlaying(false);
       }
@@ -153,7 +188,14 @@ export function useBackgroundMusic() {
 
     if (isPlayingRef.current) {
       // Playing → switch to the new track from the start.
-      playTrack(MUSIC_TRACKS[currentTrackIndex], 0);
+      queueMicrotask(() => {
+        if (
+          isPlayingRef.current &&
+          trackIndexRef.current === currentTrackIndex &&
+          ctxRef.current
+        )
+          void playTrack(MUSIC_TRACKS[currentTrackIndex], 0);
+      });
     }
   }, [currentTrackIndex, playTrack]);
 
@@ -161,25 +203,24 @@ export function useBackgroundMusic() {
 
   useEffect(() => {
     let wasPlaying = false;
-    let pausedOffset = 0;
 
     const onHide = () => {
       if (!isPlayingRef.current) return;
       wasPlaying = true;
       // Record where we are so we can resume later.
       const ctx = ctxRef.current;
-      if (ctx) {
-        pausedOffset =
-          offsetRef.current + (ctx.currentTime - startedAtRef.current);
+      if (ctx && sourceRef.current) {
+        offsetRef.current += ctx.currentTime - startedAtRef.current;
       }
+      isPlayingRef.current = false;
       stopSource();
       setIsPlaying(false);
     };
 
     const onShow = () => {
-      if (!wasPlaying) return;
+      if (!wasPlaying || document.hidden) return;
       wasPlaying = false;
-      playTrack(MUSIC_TRACKS[trackIndexRef.current], pausedOffset);
+      playTrack(MUSIC_TRACKS[trackIndexRef.current], offsetRef.current);
     };
 
     const onVisibility = () => {
@@ -204,10 +245,15 @@ export function useBackgroundMusic() {
 
   useEffect(() => {
     return () => {
+      isPlayingRef.current = false;
       stopSource();
+      score.current?.dispose();
+      gainRef.current?.disconnect();
+      gainRef.current = null;
       if (ctxRef.current) {
         ctxRef.current.close().catch(() => {});
         ctxRef.current = null;
+        score.current = null;
       }
     };
   }, [stopSource]);
@@ -223,9 +269,10 @@ export function useBackgroundMusic() {
     if (isPlayingRef.current) {
       // Pause — record offset so we can resume.
       const ctx = ctxRef.current;
-      if (ctx) {
+      if (ctx && sourceRef.current) {
         offsetRef.current += ctx.currentTime - startedAtRef.current;
       }
+      isPlayingRef.current = false;
       stopSource();
       setIsPlaying(false);
     } else {

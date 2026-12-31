@@ -1,36 +1,34 @@
 import { TurnClock } from "../TurnClock";
-import { BankTotal } from "./TableIndicators";
 import { MovesLeft } from "../MovesLeft";
-import { OpponentView } from "./OpponentTables";
+import { OpponentTables, OpponentView } from "./OpponentTables";
 // GameTableCompact — mobile/tablet layout (<1024px).
 // Mirrors the design's MockupGameMobile: vertical flow.
 //
 //   TopBar (44)
 //   Opponent rail compact (64)
-//   Active opponent's table (flex:1, horizontal-scroll if many sets)
+//   Opponent tables (flex:1, horizontal-scroll if many sets)
 //   You-strip (deck/discard counts | Your Turn pill | End Turn)
 //   Your sets+bank gold platter (compact)
 //   DragPeekHand (~152)
 
-import { useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
+import { useHaptics } from "../../../hooks/useHaptics";
 import type {
   ClientGameState,
   Card,
-  PropertyColor,
 } from "../../../types/game";
 import {
-  TurnPhase,
+  TurnPhase, CardType, PropertyColor, isSetComplete,
 } from "../../../types/game";
 import { useI18n } from "../../../i18n";
-import { fmt } from "../../../i18n/format";
 import {
   OpponentRail,
 } from "./Chrome";
 
-import { PlayerBoard } from "./PlayerBoard";
+import { PlayerBoard, completeSetsCount } from "./PlayerBoard";
 import { CardHand } from "../CardHand";
 import { PrimaryButton } from "../../ui/Button";
-import { OpponentCarousel } from "./OpponentCarousel";
 import {
   useGameTableState,
   makePlayerBoardHandlers,
@@ -56,6 +54,7 @@ interface GameTableCompactProps {
     createNewSet?: boolean,
   ) => void;
   onCardClick: (card: Card) => void;
+  onCancelSelection?: () => void;
   onPlayAction: (payload: Record<string, unknown>) => void;
   onEndTurn: () => void;
   setDraggingCard: (card: Card | null) => void;
@@ -78,10 +77,11 @@ export function GameTableCompact({
   needsDiscard,
   onPlayToBank,
   onPlayToProperty,
-  onRainbowDrop: _onRainbowDrop,
+
   onWildcardClick,
   onRearrangeProperty,
   onCardClick,
+  onCancelSelection,
   onPlayAction,
   onEndTurn,
   setDraggingCard,
@@ -93,16 +93,15 @@ export function GameTableCompact({
   const {
     me,
     opponents,
-    overview,
-    toggleOverview,
-    focusPlayer,
-    activeOppId,
-    setActiveOppId,
-    activeOpp,
+    visibleOpponents,
+    selectedOppIds,
+    isAllSelected,
+    selectAll,
+    togglePlayer,
     seatPlayers,
     myPosition,
     nextId,
-    activeOppStats,
+    allowDuplicateSets,
     deckCount,
     discardCount,
     isMyTurn,
@@ -111,6 +110,7 @@ export function GameTableCompact({
   } = useGameTableState(gameState, playerId);
 
   const yourTableRef = useRef<HTMLDivElement | null>(null);
+  const [oppExpanded, setOppExpanded] = useState(false);
 
   // Compact-only: turn state for inline turn pill
   const turnPhase = gameState.turn?.phase;
@@ -118,6 +118,52 @@ export function GameTableCompact({
   const currentTurnPlayer = gameState.players.find(
     (p) => p.id === gameState.turn?.playerId,
   );
+
+  const { haptic } = useHaptics();
+  const responding = turnPhase === TurnPhase.ActionPending;
+  const armed = isMyTurn && !responding && !needsDiscard && !draggingCard
+    ? selectedCard : null;
+  const property = armed?.type === CardType.Property || armed?.type === CardType.PropertyWildcard;
+  const canStartSet = property && (armed.type === CardType.PropertyWildcard ||
+    !me?.properties.some(set => set.color === armed.colors?.[0] && !isSetComplete(set)));
+
+  // Reuse the actual drop cells so tapping and dragging target the same board.
+  useLayoutEffect(() => {
+    const board = yourTableRef.current;
+    if (!board || !armed || !me) return;
+    const cells = Array.from(board.querySelectorAll<HTMLElement>("[data-touch-drop]"));
+    const setCells = cells.filter(el => el.dataset.touchDrop?.startsWith("set:"));
+    const eligible = cells.filter(el => {
+      const target = el.dataset.touchDrop;
+      if (target === "bank") return !property && armed.value > 0;
+      if (target === "new-set") return canStartSet;
+      const set = me.properties[setCells.indexOf(el)];
+      if (!set || set.color === PropertyColor.Unassigned) return false;
+      if (property) return !isSetComplete(set) && armed.colors?.includes(set.color);
+      if (!isSetComplete(set) || set.color === PropertyColor.Utility || set.color === PropertyColor.Railroad) return false;
+      if (armed.type === CardType.House) return !set.house;
+      return armed.type === CardType.Hotel && !set.hotel && (!gameState.settings.requireHouseBeforeHotel || !!set.house);
+    });
+    for (const el of eligible) el.dataset.touchDropActive = "true";
+    return () => { for (const el of eligible) delete el.dataset.touchDropActive; };
+  }, [armed, canStartSet, me, property, gameState.settings.requireHouseBeforeHotel]);
+
+  const tapDestination = (event: React.MouseEvent) => {
+    if (!armed) return;
+    const cell = (event.target as HTMLElement).closest<HTMLElement>("[data-touch-drop-active]");
+    if (!cell) return;
+    event.stopPropagation();
+    const target = cell.dataset.touchDrop;
+    if (target === "bank") onPlayToBank(armed.id);
+    else if (target === "new-set") onCreateNewSetCb?.(armed);
+    else if (target?.startsWith("set:")) {
+      const color = target.slice(4) as PropertyColor;
+      if (property) onDropToPropertyCb?.(armed, color);
+      else onPlayAction({ action: armed.type, cardId: armed.id, setColor: color });
+    }
+    haptic("play");
+    onCancelSelection?.();
+  };
 
   const boardHandlers = me
     ? makePlayerBoardHandlers({
@@ -131,13 +177,14 @@ export function GameTableCompact({
     : null;
 
   return (
-    <div
+    <div data-compact-game
       style={{
         position: "absolute",
-        top: 44, // below TopBar
+        top: 48, // below TopBar
         left: 0,
         right: 0,
         bottom: 0,
+        overflowY: "auto",
         display: "flex",
         flexDirection: "column",
         zIndex: 4,
@@ -146,243 +193,146 @@ export function GameTableCompact({
       {/* 1. Opponent rail */}
       <OpponentRail
         players={seatPlayers} myPosition={myPosition}
-        activeId={activeOppId}
-        onSelect={focusPlayer}
+        selectedOppIds={selectedOppIds}
+        isAllSelected={isAllSelected}
+        onSelectAll={selectAll}
+        onSelect={togglePlayer}
+        leadingAction={opponents.length > 0 ? (
+          <button
+            type="button"
+            aria-label={t.game.table}
+            aria-pressed={oppExpanded}
+            onClick={() => setOppExpanded((v) => !v)}
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full border border-(--surface-hairline) bg-(--surface-inset) text-(--ink-secondary) hover:text-(--accent)"
+          >
+            {oppExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+          </button>
+        ) : undefined}
         compact
       />
 
-      {/* 2. Active opponent's table */}
+      {/* 2. Opponent tables */}
       <div
         data-table-panel
         style={{
           flex: 1,
-          minHeight: 0,
-          margin: "6px 12px 0",
-          padding: "8px 10px",
-          borderRadius: 12,
-          background: "rgba(0,0,0,0.25)",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
+          minHeight: 185,
+          margin: "2px 6px 0",
+          padding: "4px 6px",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
         }}
       >
-        <OpponentView waitingIds={waitingIds} nextId={nextId} players={opponents} overview={overview} toggle={toggleOverview}
-          highlight={gameState.turn?.playerId} focusPlayer={focusPlayer}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "baseline",
-              marginBottom: 4,
-              flexShrink: 0,
-            }}
-          >
-            <div
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 9,
-                color: "rgba(245,234,208,0.6)",
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-              }}
-            >
-              {activeOpp
-                ? fmt(t.ui.playersTable, {
-                    name: activeOpp.name,
-                    table: t.game.table.toLowerCase(),
-                  })
-                : t.ui.noOpponent}
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              {activeOppStats && (
-                <div
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 9,
-                    color: "rgba(245,234,208,0.4)",
-                  }}
-                >
-                  {fmt(t.ui.oppStats, {
-                    n: activeOppStats.complete,
-                    cards: activeOppStats.handCount,
-                  })}
-                </div>
-              )}
-              {opponents.length > 1 && (
-                <div
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 8,
-                    color: "rgba(245,234,208,0.3)",
-                    letterSpacing: "0.08em",
-                    textTransform: "uppercase",
-                  }}
-                >
-                  {t.ui.swipe}
-                </div>
-              )}
-            </div>
-          </div>
-          <OpponentCarousel
-            opponents={opponents}
-            activeOppId={activeOppId}
-            onActiveChange={setActiveOppId}
-            gameState={gameState}
-            draggingCard={draggingCard}
-            compact
+        <OpponentView
+          players={opponents}
+          waitingIds={waitingIds}
+          expanded={oppExpanded}
+          onToggleExpand={() => setOppExpanded((v) => !v)}
+        >
+          <OpponentTables
+            players={visibleOpponents}
+            waitingIds={waitingIds}
+            nextId={nextId}
+            highlight={gameState.turn?.playerId}
           />
         </OpponentView>
       </div>
 
-      {/* 3. You-strip — deck/discard counts | turn pill | end turn */}
-      <div
-        style={{
-          flexShrink: 0,
-          margin: "10px 12px 10px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
-      >
-        <div
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 10,
-            color: "rgba(245,234,208,0.65)",
-            letterSpacing: "0.05em",
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-            lineHeight: 1.25,
-          }}
-        >
-          <span>
-            <span style={{ color: "rgba(245,234,208,0.45)" }}>{t.game.deck}</span>{" "}
-            <span style={{ fontWeight: 700, color: "#f5ead0" }}>
-              {deckCount}
-            </span>
-          </span>
-          <span>
-            <span style={{ color: "rgba(245,234,208,0.45)" }}>{t.game.discardPile}</span>{" "}
-            <span style={{ fontWeight: 700, color: "#f5ead0" }}>
-              {discardCount}
-            </span>
-          </span>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
-          {isMyTurn ? (
-            <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
-          ) : (
-            <span className="max-w-24 truncate text-sm font-semibold text-white">{currentTurnPlayer?.name}</span>
-          )}
-          <TurnClock seconds={timeLeft} paused={paused} />
-        </div>
-        {isMyTurn && turnPhase !== TurnPhase.ActionPending && (
-          <PrimaryButton onClick={onEndTurn} disabled={needsDiscard} size="sm">
-            {t.game.endTurn}
-          </PrimaryButton>
-        )}
-      </div>
-
-      {/* 4. Your sets + bank — gold platter (compact) */}
-      {me && (
-        <div
-          data-platter
-          ref={yourTableRef}
-          style={{
-            flexShrink: 0,
-            margin: "0 12px 12px",
-            padding: "8px 10px",
-            borderRadius: 14,
-            background:
-              "linear-gradient(180deg, rgba(184,142,72,0.22) 0%, rgba(120,86,38,0.32) 50%, rgba(70,46,18,0.4) 100%)",
-            boxShadow:
-              "inset 0 1px 0 rgba(255,225,170,0.18), inset 0 -1px 0 rgba(0,0,0,0.3), inset 0 0 0 1px rgba(212,168,96,0.18), 0 1px 0 rgba(0,0,0,0.4)",
-            // Tall enough to hold the BANK badge + a 5-card stack + the
-            // property row at compact card width without clipping the
-            // top/bottom of cards or their drop shadows. The redesign
-            // bumped the bank stack height; the prior 200px max sliced
-            // the topmost card.
-            maxHeight: 280,
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          <div className="mb-1 flex shrink-0 items-center justify-between">
-            <span className="truncate text-xs font-semibold text-white/80">{me.name}</span>
-            <BankTotal amount={me.bank.reduce((n, card) => n + card.value, 0)} />
+      <div data-platter={me ? true : undefined} data-deal-player={me?.id} className="deal-surface-tray shrink-0">
+        <div className="flex items-center justify-between gap-2 border-b border-(--surface-hairline) px-2.5 py-1">
+          <div className="shrink-0 font-mono text-[11px] leading-tight text-(--ink-muted)">
+            <div>{t.game.deck} {deckCount}</div>
+            <div>{t.game.discardPile} {discardCount}</div>
           </div>
+          <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
+            {isMyTurn ? (
+              <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
+            ) : (
+              <span className="max-w-24 truncate text-sm font-semibold text-(--ink-primary)">{currentTurnPlayer?.name}</span>
+            )}
+            <TurnClock seconds={timeLeft} paused={paused} />
+          </div>
+          {isMyTurn && turnPhase !== TurnPhase.ActionPending && (
+            <PrimaryButton onClick={onEndTurn} disabled={needsDiscard} size="sm">
+              {t.game.endTurn}
+            </PrimaryButton>
+          )}
+        </div>
+
+        {me && (
           <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              overflowX: "auto",
-              overflowY: "hidden",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-start",
-              // Padding inside the scroll container so the cards' drop
-              // shadows + selection rings don't get clipped at the
-              // overflow boundary (overflow-x:auto also clips y).
-              padding: "8px 4px",
-            }}
-            className="scrollbar-hide"
+            ref={yourTableRef}
+            onClickCapture={tapDestination}
+            className="flex flex-col overflow-hidden px-2"
           >
-            <div style={{ margin: "0 auto" }}>
-              <PlayerBoard
-                player={me}
-                isYou
-                isCurrentTurn={isMyTurn}
-                settings={gameState.settings}
-                draggingCard={draggingCard}
-                compact
-                onWildcardClick={onWildcardClick}
-                onRearrangeProperty={onRearrangeProperty}
-                onDragActiveChange={boardHandlers!.onDragActiveChange}
-              />
+            <div className="flex items-center gap-2 border-b border-(--surface-hairline) px-1 py-0.5 text-sm">
+              <strong className="truncate">{me.name}</strong>
+              <span className="ml-auto shrink-0 font-mono text-[11px] text-(--ink-muted)">
+                {completeSetsCount(me, allowDuplicateSets)}/{gameState.settings.setsToWin} sets
+              </span>
+              <span className="shrink-0 font-mono text-[11px] text-(--ink-muted)">
+                {me.hand?.length ?? 0} {me.hand?.length === 1 ? "card" : "cards"}
+              </span>
+            </div>
+            <div
+              style={{
+                maxHeight: 165,
+                minHeight: 0,
+                overflowX: "auto",
+                overflowY: "auto",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-start",
+                // Padding inside the scroll container so the cards' drop
+                // shadows + selection rings don't get clipped at the
+                // overflow boundary (overflow-x:auto also clips y).
+                padding: "4px",
+              }}
+              className="scrollbar-hide"
+            >
+              <div style={{ margin: "auto" }}>
+                <PlayerBoard
+                  player={me}
+                  isYou
+                  isCurrentTurn={isMyTurn}
+                  settings={gameState.settings}
+                  draggingCard={draggingCard ?? (canStartSet ? armed : null)}
+                  compact
+                  onWildcardClick={onWildcardClick}
+                  onRearrangeProperty={onRearrangeProperty}
+                  onDragActiveChange={boardHandlers!.onDragActiveChange}
+                />
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* 5. Hand — DragPeekHand */}
-      {me && (
-        <div
-          style={{
-            flexShrink: 0,
-            position: "relative",
-            paddingBottom: 6,
-            background:
-              "linear-gradient(180deg, transparent 0%, rgba(20,12,8,0.55) 60%, rgba(20,12,8,0.78) 100%)",
-          }}
-        >
-          <CardHand
-            cards={me.hand ?? []}
-            onCardClick={onCardClick}
-            selectedCardId={selectedCard?.id ?? null}
-            shakingCardId={shakingCardId}
-            disabled={!isMyTurn || turnPhase === TurnPhase.ActionPending}
-            needsDiscard={needsDiscard}
-            onDragToBank={(card) => onPlayToBank(card.id)}
-            onDropToProperty={onDropToPropertyCb}
-            onCreateNewSet={onCreateNewSetCb}
-            onDragStart={setDraggingCard}
-            onDragEnd={() => setDraggingCard(null)}
-            useSocialistTheme={useSocialistTheme}
-            fanMode="drag"
-            peekResetSignal={peekResetSignal}
-          />
-        </div>
-      )}
+        {/* Tuck the hand while responses are pending. */}
+        {me && !responding && (
+          <div className="relative border-t border-(--surface-hairline) pb-0.5">
+            <CardHand
+              cards={me.hand ?? []}
+              onCardClick={(card) => {
+                if (selectedCard?.id !== card.id) haptic("select");
+                onCardClick(card);
+              }}
+              selectedCardId={selectedCard?.id ?? null}
+              shakingCardId={shakingCardId}
+              disabled={!isMyTurn}
+              needsDiscard={needsDiscard}
+              onDragToBank={(card) => onPlayToBank(card.id)}
+              onDropToProperty={onDropToPropertyCb}
+              onCreateNewSet={onCreateNewSetCb}
+              onDragStart={setDraggingCard}
+              onDragEnd={() => setDraggingCard(null)}
+              useSocialistTheme={useSocialistTheme}
+              fanMode="drag"
+              peekResetSignal={peekResetSignal}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

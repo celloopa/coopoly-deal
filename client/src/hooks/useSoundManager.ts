@@ -9,7 +9,7 @@
 import { useCallback } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { defineSound } from "@web-kits/audio";
+import { defineSound, type Layer } from "@web-kits/audio";
 
 // ── Settings store ──────────────────────────────────────────────────
 
@@ -96,26 +96,22 @@ export type SoundEffect =
   | "playerJoin"
   | "rent"
   | "steal"
+  | "near"
+  | "birthday"
+  | "blocked"
   | "tick";
 
-/**
- * @web-kits/audio's defineSound returns a () => void player. We wrap
- * the patch in a small helper so themes can compose multi-part sounds
- * (e.g. two notes with a setTimeout between them) without each entry
- * having to spell that out.
- */
-type SoundPlayer = () => void;
-type SoundDef = SoundPlayer | { sequence: { player: SoundPlayer; delay: number }[] };
+export type SoundEvent = SoundEffect;
+
+// Schedule the whole patch on the audio clock. @web-kits/audio disconnects
+// each layer's source, envelope gain and filters in the source's onended.
+type SoundDef = Layer | { sequence: { player: Layer; delay: number }[] };
 
 function play(def: SoundDef) {
-  if (typeof def === "function") {
-    def();
-    return;
-  }
-  for (const step of def.sequence) {
-    if (step.delay <= 0) step.player();
-    else setTimeout(step.player, step.delay);
-  }
+  const patch = "sequence" in def
+    ? { layers: def.sequence.map(({player, delay}) => ({ ...player, delay: delay / 1000 })) }
+    : def;
+  defineSound(patch)({volume: useSoundSettings.getState().sfxVolume});
 }
 
 // Tiny helpers: build a one-shot from a frequency sweep + decay.
@@ -125,7 +121,7 @@ function tone(opts: {
   decay?: number;
   gain?: number;
   type?: "sine" | "square" | "triangle" | "sawtooth";
-}): SoundPlayer {
+}): Layer {
   const {
     freqStart,
     freqEnd = freqStart,
@@ -133,11 +129,11 @@ function tone(opts: {
     gain = 0.3,
     type = "sine",
   } = opts;
-  return defineSound({
+  return {
     source: { type, frequency: { start: freqStart, end: freqEnd } },
     envelope: { decay },
     gain,
-  });
+  };
 }
 
 function chime(freqs: number[], spacing = 0.1, gain = 0.3, decay = 0.18): SoundDef {
@@ -149,9 +145,24 @@ function chime(freqs: number[], spacing = 0.1, gain = 0.3, decay = 0.18): SoundD
   };
 }
 
+function tableSounds(type: "sine" | "triangle" | "square" | "sawtooth", root: number, decay: number, gain: number) {
+  const notes = (ratios: number[], spacing: number, volume: number) => ({
+    sequence: ratios.map((ratio, index) => ({
+      delay: index * spacing,
+      player: tone({ type, freqStart: root * ratio, decay, gain: volume }),
+    })),
+  });
+  return {
+    near: notes([.5, .5625], 145, gain * .55),
+    birthday: notes([1, 1.25, 1.5, 2], 72, gain),
+    blocked: tone({ type, freqStart: root * .75, freqEnd: root * .25, decay: Math.min(.18, decay + .06), gain }),
+  };
+}
+
 // ── Theme: Classic (matches the original feel) ────────────────────
 
 const classic: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("triangle", 523, 0.15, 0.2),
   cardPlay: {
     sequence: [
       { player: tone({ freqStart: 800, decay: 0.08, gain: 0.15, type: "square" }), delay: 0 },
@@ -217,6 +228,7 @@ const classic: Record<SoundEffect, SoundDef> = {
 // ── Theme: Soft (mellow sine chimes) ─────────────────────────────
 
 const soft: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("sine", 392, 0.28, 0.13),
   cardPlay: tone({ freqStart: 660, freqEnd: 880, decay: 0.18, gain: 0.18 }),
   cardDraw: tone({ freqStart: 523, freqEnd: 659, decay: 0.22, gain: 0.18 }),
   cardSlide: tone({ freqStart: 440, decay: 0.14, gain: 0.14 }),
@@ -239,6 +251,7 @@ const soft: Record<SoundEffect, SoundDef> = {
 // ── Theme: Arcade (aggressive saw/square) ────────────────────────
 
 const arcade: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("sawtooth", 440, 0.08, 0.13),
   cardPlay: tone({ freqStart: 1000, freqEnd: 1200, decay: 0.06, gain: 0.18, type: "square" }),
   cardDraw: tone({ freqStart: 800, freqEnd: 1100, decay: 0.06, gain: 0.18, type: "square" }),
   cardSlide: tone({ freqStart: 600, freqEnd: 400, decay: 0.05, gain: 0.16, type: "sawtooth" }),
@@ -312,6 +325,7 @@ const arcade: Record<SoundEffect, SoundDef> = {
 // ── Theme: Chiptune (8-bit beeps) ────────────────────────────────
 
 const chiptune: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("square", 659, 0.055, 0.12),
   cardPlay: tone({ freqStart: 880, freqEnd: 660, decay: 0.05, gain: 0.16, type: "square" }),
   cardDraw: tone({ freqStart: 440, freqEnd: 880, decay: 0.06, gain: 0.16, type: "square" }),
   cardSlide: tone({ freqStart: 220, freqEnd: 110, decay: 0.05, gain: 0.14, type: "triangle" }),
@@ -358,6 +372,7 @@ const chiptune: Record<SoundEffect, SoundDef> = {
 // ── Theme: Bell (FM sine, long resonant decays) ─────────────────
 
 const bell: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("sine", 784, 0.52, 0.17),
   cardPlay: tone({ freqStart: 1320, decay: 0.6, gain: 0.16 }),
   cardDraw: tone({ freqStart: 880, decay: 0.5, gain: 0.16 }),
   cardSlide: tone({ freqStart: 660, decay: 0.4, gain: 0.12 }),
@@ -380,6 +395,7 @@ const bell: Record<SoundEffect, SoundDef> = {
 // ── Theme: Synthwave (detuned saws + retro 80s feel) ────────────
 
 const synthwave: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("sawtooth", 330, 0.23, 0.12),
   cardPlay: tone({ freqStart: 880, freqEnd: 660, decay: 0.18, gain: 0.18, type: "sawtooth" }),
   cardDraw: tone({ freqStart: 440, freqEnd: 880, decay: 0.18, gain: 0.18, type: "sawtooth" }),
   cardSlide: tone({ freqStart: 330, freqEnd: 220, decay: 0.14, gain: 0.16, type: "sawtooth" }),
@@ -413,6 +429,7 @@ const synthwave: Record<SoundEffect, SoundDef> = {
 // ── Theme: Pulse (minimal short pings, almost ambient) ──────────
 
 const pulse: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("sine", 1175, 0.075, 0.11),
   cardPlay: tone({ freqStart: 1568, decay: 0.05, gain: 0.1 }),
   cardDraw: tone({ freqStart: 1175, decay: 0.05, gain: 0.1 }),
   cardSlide: tone({ freqStart: 880, decay: 0.04, gain: 0.08 }),
@@ -435,6 +452,7 @@ const pulse: Record<SoundEffect, SoundDef> = {
 // ── Theme: Hum (low triangle drones with long fades) ────────────
 
 const hum: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("triangle", 220, 0.38, 0.16),
   cardPlay: tone({ freqStart: 220, decay: 0.4, gain: 0.16, type: "triangle" }),
   cardDraw: tone({ freqStart: 175, decay: 0.45, gain: 0.16, type: "triangle" }),
   cardSlide: tone({ freqStart: 147, decay: 0.35, gain: 0.14, type: "triangle" }),
@@ -457,6 +475,7 @@ const hum: Record<SoundEffect, SoundDef> = {
 // ── Theme: Crispy (bright high-freq snaps) ──────────────────────
 
 const crispy: Record<SoundEffect, SoundDef> = {
+  ...tableSounds("square", 1568, 0.04, 0.105),
   cardPlay: tone({ freqStart: 2637, freqEnd: 1568, decay: 0.04, gain: 0.14, type: "square" }),
   cardDraw: tone({ freqStart: 1568, freqEnd: 2637, decay: 0.05, gain: 0.14, type: "square" }),
   cardSlide: tone({ freqStart: 1175, decay: 0.04, gain: 0.12, type: "triangle" }),

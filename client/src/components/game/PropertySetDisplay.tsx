@@ -1,5 +1,10 @@
-import { useRef, useCallback, useState } from "react";
+import { useRef, useCallback, useState, type CSSProperties } from "react";
+import { Building2, Check, Hotel, House, Sparkles } from "lucide-react";
+import { useI18n } from "../../i18n";
+import { CardPreview } from "./layout/BankGroup";
 import {
+  calculateRent,
+  getPropertyColorLabel,
   CardType,
   PropertyColor,
   PROPERTY_COLOR_HEX,
@@ -7,6 +12,7 @@ import {
   isSetComplete,
 } from "../../types/game";
 import type { PropertySet, Card } from "../../types/game";
+import { PartialCard, PartialSet } from "./layout/CardGroup";
 import { GameCard } from "../cards/GameCard";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -14,7 +20,6 @@ import {
   setActiveDropZone,
   type TouchDropSpec,
 } from "../../utils/drop-zone";
-import { useI18n } from "../../i18n";
 
 const DRAG_THRESHOLD = 8; // px of movement before drag activates
 
@@ -26,6 +31,7 @@ interface PropertySetDisplayProps {
   isDragOver?: boolean;
   useSocialistTheme?: boolean;
   cardWidth?: number;
+  compact?: boolean;
   /** Drop-target visual cue: 'valid' = green ring, 'invalid' = red ring. */
   dropTarget?: "valid" | "invalid" | null;
 
@@ -53,21 +59,39 @@ export function PropertySetDisplay({
   isDragOver,
   useSocialistTheme = false,
   cardWidth = 88,
+  compact = cardWidth < 88,
   dropTarget = null,
   onWildcardDrop,
   onDragActiveChange,
 }: PropertySetDisplayProps) {
+
   const { t } = useI18n();
-  const cardW = cardWidth;
-  const compact = cardWidth < 88;
-  const overlap = compact ? 22 : 28;
-  const cardH = Math.round(cardW * 1.5);
+  const complete = isSetComplete(set);
+  const loose = !complete;
+  const chip = isYou && complete;
   const allCards = [
     ...set.cards,
     ...(set.house ? [set.house] : []),
     ...(set.hotel ? [set.hotel] : []),
   ];
-  const complete = isSetComplete(set);
+  const tallPlayerStack = isYou && loose && allCards.length >= 3;
+  const cardW = isYou
+    ? tallPlayerStack
+      ? compact ? 52 : 56
+      : compact ? 58 : 64
+    : loose ? Math.min(90, Math.max(76, cardWidth)) : cardWidth;
+  // Two title lines plus vertical padding and the banner border.
+  const overlap = compact
+    ? Math.ceil((2 * 11.5 * 1.1 + 10) * Math.max(0.7, cardW / 96)) + 1
+    : 28;
+  const cardH = Math.round(cardW * 1.5);
+  // Leave 18px for the badge; tall 3+ stacks switch buried titles to 1 line so every name fits cleanly.
+  const stackStep = isYou
+    ? tallPlayerStack
+      ? compact ? 17 : 18
+      : compact ? 19 : 20
+    : compact ? 26 : 29;
+  const rent = calculateRent(set);
   const needed = SET_SIZE[set.color] ?? 3;
   const bandHex =
     PROPERTY_COLOR_HEX[set.color] ?? PROPERTY_COLOR_HEX[PropertyColor.Brown];
@@ -128,6 +152,8 @@ export function PropertySetDisplay({
   // Track which card id is being dragged (for dimming the source).
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
 
+  const tappedCard = useRef<string | null>(null);
+
   const cleanupDrag = useCallback(() => {
     const s = dragRef.current;
     if (!s) return;
@@ -151,6 +177,7 @@ export function PropertySetDisplay({
     (e: React.PointerEvent, card: Card, sourceEl: HTMLElement | null) => {
       // Only primary button (left click / single touch)
       if (e.button !== 0) return;
+      tappedCard.current = null;
       // Prevent text selection & browser default touch behaviors
       e.preventDefault();
       e.stopPropagation();
@@ -229,7 +256,7 @@ export function PropertySetDisplay({
       setActiveDropZone(s.activeZone, zone?.el ?? null);
       s.activeZone = zone?.el ?? null;
     },
-    [cardW, cardH, onDragActiveChange],
+    [onDragActiveChange],
   );
 
   const handlePointerUp = useCallback(
@@ -242,16 +269,12 @@ export function PropertySetDisplay({
         if (zone && onWildcardDrop) {
           onWildcardDrop(s.card, set.color, zone.spec);
         }
-        cleanupDrag();
       } else {
-        // Short tap (no drag) → fire click handler for flip dialog
-        cleanupDrag();
-        if (onWildcardClick) {
-          onWildcardClick(s.card, set.color);
-        }
+        tappedCard.current = s.card.id;
       }
+      cleanupDrag();
     },
-    [set.color, onWildcardDrop, onWildcardClick, cleanupDrag],
+    [set.color, onWildcardDrop, cleanupDrag],
   );
 
   const handlePointerCancel = useCallback(() => {
@@ -261,42 +284,30 @@ export function PropertySetDisplay({
   // Card refs for cloning into ghost
   const cardElRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  return (
-    <div
-      data-property-drop-zone={set.color}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 4,
-        padding: "6px 8px 4px",
-        borderRadius: 10,
-        background: complete ? "rgba(0,0,0,0.16)" : "rgba(0,0,0,0.08)",
-        boxShadow: finalShadow,
-        transition: "box-shadow var(--d-quick) var(--ease-out-soft)",
-      }}
-    >
+  const content = (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: isYou ? 0 : loose ? 6 : 4 }}>
       {/* progress badge */}
       {set.color !== PropertyColor.Unassigned && (
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 6,
-            padding: "2px 8px",
-            borderRadius: 999,
-            background: complete ? bandHex : "rgba(0,0,0,0.4)",
-            color: complete ? bandFg : "rgba(255,255,255,0.85)",
+            gap: isYou ? 3 : 6,
+            padding: chip ? "0 6px" : loose ? 0 : "2px 8px",
+            width: chip ? "100%" : undefined,
+            justifyContent: chip ? "space-between" : undefined,
+            height: isYou ? 18 : loose ? 20 : undefined,
+            borderRadius: chip ? "6px 6px 0 0" : 999,
+            background: loose ? "transparent" : bandHex,
+            color: loose ? "#e1eee7" : bandFg,
             fontFamily: "var(--font-mono)",
-            fontSize: 9.5,
+            fontSize: isYou ? 10 : loose ? 12 : 9.5,
             fontWeight: 700,
-            letterSpacing: "0.06em",
-            boxShadow: complete
-              ? "inset 0 1px 0 rgba(255,255,255,0.2)"
-              : "inset 0 0 0 1px rgba(255,255,255,0.06)",
+            letterSpacing: isYou ? 0 : "0.06em",
+            boxShadow: loose ? "none" : "inset 0 1px 0 rgba(255,255,255,0.2)",
           }}
         >
-          <span
+          {chip ? <Check size={13} strokeWidth={3} /> : <span
             style={{
               width: 7,
               height: 7,
@@ -305,32 +316,26 @@ export function PropertySetDisplay({
               boxShadow: "inset 0 1px 0 rgba(255,255,255,0.3)",
               flexShrink: 0,
             }}
-          />
+          />}
           <span style={{ lineHeight: 1 }}>
             {set.cards.length}/{needed}
           </span>
-          {complete && (
-            <span
-              style={{
-                marginLeft: 2,
-                fontSize: 8,
-                lineHeight: 1,
-                letterSpacing: "0.1em",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 2,
-              }}
-            >
-              <span style={{ fontSize: 9 }}>✓</span>
-              <span>{t.cardFaces.set}</span>
-            </span>
-          )}
+          <strong style={{ whiteSpace: "nowrap", color: loose ? "#ffdf85" : undefined }}>${rent}M</strong>
         </div>
       )}
 
       {/* Card stack */}
-      <div
-        style={{
+      <PartialSet
+        enabled={loose && allCards.length > 1}
+        className={loose ? "deal-loose" : undefined}
+        style={chip ? {
+          display: "flex",
+          background: `color-mix(in srgb, ${bandHex} 16%, var(--surface-inset))`,
+          borderRadius: "0 0 6px 6px",
+        } : loose ? {
+          "--stack-step": `${stackStep}px`,
+          ...(tallPlayerStack ? { "--property-name-wrap": "nowrap" } : {}),
+        } as CSSProperties : {
           position: "relative",
           width: cardW,
           height: cardH + Math.max(0, allCards.length - 1) * overlap,
@@ -341,7 +346,10 @@ export function PropertySetDisplay({
             const tilt = (i % 2 === 0 ? -1 : 1) * 0.5;
             const isDraggable =
               isYou && isCurrentTurn && card.type === CardType.PropertyWildcard;
-            return (
+            const Icon = card.type === CardType.PropertyWildcard ? Sparkles
+              : card.type === CardType.House ? House
+              : card.type === CardType.Hotel ? Hotel : Building2;
+            const face = (
               <motion.div
                 key={card.id ?? i}
                 ref={(el) => {
@@ -354,7 +362,7 @@ export function PropertySetDisplay({
                     draggingCardId === card.id ? 0 : 1,
                   y: 0,
                   scale: 1,
-                  rotate: tilt,
+                  rotate: isYou || loose ? 0 : tilt,
                 }}
                 exit={{ opacity: 0, y: 14, scale: 0.94 }}
                 transition={{
@@ -366,10 +374,13 @@ export function PropertySetDisplay({
                     : undefined,
                 }}
                 style={{
-                  position: "absolute",
+                  position: isYou || loose ? "relative" : "absolute",
                   left: 0,
-                  top: i * overlap,
-                  cursor: isDraggable ? "grab" : "default",
+                  top: isYou || loose ? 0 : i * overlap,
+                  marginTop: isYou && loose ? i * stackStep : undefined,
+                  gridArea: isYou && loose ? "1 / 1" : undefined,
+                  alignSelf: "start",
+                  cursor: isDraggable ? "grab" : isYou ? "pointer" : "default",
                   // Prevent browser gestures (scroll, back-swipe) while
                   // dragging a wildcard — required for pointer capture.
                   touchAction: isDraggable ? "none" : undefined,
@@ -402,19 +413,67 @@ export function PropertySetDisplay({
                     : undefined
                 }
                 onPointerCancel={isDraggable ? handlePointerCancel : undefined}
+                // Opening on pointerup lets the ensuing touch click dismiss
+                // the new dialog. Ignore clicks synthesized after a drag.
+                onClick={isDraggable ? (event) => {
+                  // Suppress the enclosing preview button's native popover action too.
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (tappedCard.current !== card.id) return;
+                  tappedCard.current = null;
+                  onWildcardClick?.(card, set.color);
+                } : undefined}
               >
-                <GameCard
+                {chip ? (
+                  <span className="flex w-8 flex-col items-center gap-1 py-1 text-xs font-bold text-(--ink-primary)">
+                    <Icon size={14} />
+                    {card.value}M
+                  </span>
+                ) : <GameCard
                   card={card}
                   width={cardW}
                   orientation={getCardOrientation(card)}
                   useSocialistTheme={useSocialistTheme}
                   disableHover
-                />
+                />}
               </motion.div>
             );
+            // Keep CSS hover transforms separate from Motion and the drag ghost.
+            return loose && !isYou ? (
+              <PartialCard key={card.id ?? i} index={i} count={allCards.length}>
+                {face}
+              </PartialCard>
+            ) : face;
           })}
         </AnimatePresence>
-      </div>
+      </PartialSet>
+    </div>
+  );
+
+  return (
+    <div
+      data-deal-color={set.color} data-property-drop-zone={set.color}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        padding: isYou || loose ? 0 : "6px 8px 4px",
+        borderRadius: 10,
+        background: loose ? "transparent" : "rgba(0,0,0,0.16)",
+        boxShadow: loose && !dropRing ? "none" : finalShadow,
+        transition: "box-shadow var(--d-quick) var(--ease-out-soft)",
+      }}
+    >
+      {isYou ? (
+        <CardPreview
+          owner={t.common.you}
+          cards={allCards}
+          color={set.color}
+          label={`${getPropertyColorLabel(t, set.color, useSocialistTheme)} · ${set.cards.length}/${needed} · $${rent}M`}
+        >
+          {content}
+        </CardPreview>
+      ) : content}
     </div>
   );
 }

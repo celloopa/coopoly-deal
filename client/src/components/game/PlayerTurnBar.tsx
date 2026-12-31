@@ -31,6 +31,7 @@ interface PlayerTurnBarProps {
    * (which are already provided by OpponentRail and the right-rail pile in the
    * desktop layout). */
   hideRedundantChrome?: boolean;
+  summary?: React.ReactNode;
   /** Tick this to clear the hand's peek state. */
   peekResetSignal?: number | string | null;
 }
@@ -52,6 +53,7 @@ export function PlayerTurnBar({
   onCreateNewSet,
   setDraggingCard,
   hideRedundantChrome = false,
+  summary,
   peekResetSignal = null,
 }: PlayerTurnBarProps) {
   const { t } = useI18n();
@@ -62,7 +64,7 @@ export function PlayerTurnBar({
   const isMyTurn = gameState.turn?.playerId === playerId;
   const turnPhase = gameState.turn?.phase;
   const cardsPlayed = gameState.turn?.cardsPlayed ?? 0;
-  const totalTime = gameState.settings.turnTimer;
+
   const currentTurnPlayer = gameState.players.find(
     (p) => p.id === gameState.turn?.playerId,
   );
@@ -70,7 +72,7 @@ export function PlayerTurnBar({
   if (!me) return null;
 
   return (
-    <div className="z-10 border-t border-white/10 bg-black/20 flex flex-col shrink-0 relative">
+    <div className={hideRedundantChrome ? "relative flex h-[138px] overflow-visible flex-row-reverse items-center" : "z-10 deal-surface-tray flex flex-col shrink-0 relative"}>
       {/* Player indicators */}
       {!hideRedundantChrome && (
       <div className="absolute left-1/2 -translate-x-1/2 -top-3 z-20">
@@ -125,11 +127,17 @@ export function PlayerTurnBar({
       )}
 
       {/* Combined turn info bar with deck/discard */}
-      <div className="flex items-center justify-between px-3 py-1.5 shrink-0 mt-1">
+      <div className={hideRedundantChrome ? "ml-1.5 flex h-[136px] w-[122px] shrink-0 flex-col items-center justify-between gap-1 rounded-xl border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-2 py-1.5" : "flex items-center justify-between px-3 py-1.5 shrink-0 mt-1"}>
+        {hideRedundantChrome && (
+          <div className="flex w-full flex-col items-center justify-center gap-0.5">
+            <strong className="max-w-full truncate text-sm leading-4 font-bold tracking-tight text-[var(--ink-primary)] [font-family:var(--font-display)]">
+              {me.name}
+            </strong>
+            {summary && <div className="relative flex shrink-0 justify-center">{summary}</div>}
+          </div>
+        )}
         {/* Deck/Discard - left side */}
-        {hideRedundantChrome ? (
-          <div />
-        ) : (
+        {!hideRedundantChrome && (
         <div className="flex items-center gap-1.5 scale-75 origin-left">
           <div className="relative">
             <CardBack
@@ -160,7 +168,7 @@ export function PlayerTurnBar({
         )}
 
         {/* Turn info - center */}
-        <div className="text-center flex-1">
+        <div className={hideRedundantChrome ? "w-full text-center [&>div.inline-flex]:p-1 [&_p]:text-[10px] [&_p]:leading-3 [&_p>span]:hidden" : "flex-1 text-center"}>
           {needsDiscard && gameState.settings.maxHandSize !== 999 ? (
             <div className="inline-flex bg-red-500/20 border border-red-500/50 rounded px-2 py-1 shadow-lg backdrop-blur-sm animate-pulse">
               <p className="text-red-200 text-xs font-semibold text-center flex items-center gap-1">
@@ -174,11 +182,11 @@ export function PlayerTurnBar({
               </p>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className={hideRedundantChrome ? "flex items-center justify-center gap-2 [&_svg]:size-3.5 [&_[role=status]]:gap-1 [&_strong]:text-lg [&_[role=timer]]:text-[16px] [&_[role=timer].text-white]:text-amber-200" : "flex flex-wrap items-center justify-center gap-3"}>
               {isMyTurn ? (
                 <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
               ) : (
-                <span className="max-w-32 truncate text-sm font-semibold text-gray-200">
+                <span className="max-w-full truncate text-sm font-semibold text-(--ink-primary)">
                   {currentTurnPlayer?.name}
                 </span>
               )}
@@ -192,13 +200,13 @@ export function PlayerTurnBar({
           <button
             onClick={needsDiscard ? undefined : onEndTurn}
             disabled={needsDiscard}
-            className={`relative overflow-hidden ${needsDiscard ? "cursor-not-allowed text-white" : "text-[#1a1208] hover:brightness-110"} shrink-0`}
+            className={`relative whitespace-nowrap overflow-hidden ${hideRedundantChrome ? "w-full" : ""} ${needsDiscard ? "cursor-not-allowed text-white" : "text-[#1a1208] hover:brightness-110"} shrink-0`}
             style={
               needsDiscard
                 ? {
-                    padding: "8px 14px",
+                    padding: hideRedundantChrome ? "6px 2px" : "8px 14px",
                     fontFamily: "var(--font-display)",
-                    fontSize: 12,
+                    fontSize: hideRedundantChrome ? 11 : 12,
                     fontWeight: 700,
                     letterSpacing: "0.12em",
                     textTransform: "uppercase",
@@ -206,9 +214,9 @@ export function PlayerTurnBar({
                     background: "rgba(255,255,255,0.06)",
                   }
                 : {
-                    padding: "9px 18px",
+                    padding: hideRedundantChrome ? "6px 2px" : "9px 18px",
                     fontFamily: "var(--font-display)",
-                    fontSize: 12,
+                    fontSize: hideRedundantChrome ? 11 : 12,
                     fontWeight: 700,
                     letterSpacing: "0.12em",
                     textTransform: "uppercase",
@@ -220,21 +228,12 @@ export function PlayerTurnBar({
                   }
             }
           >
-            {timeLeft !== null && totalTime > 0 && !needsDiscard && (
-              <div
-                className="absolute inset-0 bg-black/20"
-                style={{
-                  width: `${(timeLeft / totalTime) * 100}%`,
-                  transition: "width 1s linear",
-                }}
-              />
-            )}
             <span className="relative z-10">{t.game.endTurn}</span>
           </button>
         )}
 
         {/* Spacer when no button to maintain layout */}
-        {(!isMyTurn || turnPhase === TurnPhase.ActionPending) && (
+        {!hideRedundantChrome && (!isMyTurn || turnPhase === TurnPhase.ActionPending) && (
           <div className="shrink-0" style={{ width: "70px" }}></div>
         )}
       </div>
@@ -244,11 +243,11 @@ export function PlayerTurnBar({
         ref={cardHandRef}
         className={
           hideRedundantChrome
-            ? "overflow-visible"
+            ? "min-w-0 flex-1 overflow-visible"
             : "border-t border-white/10 overflow-y-auto max-h-[40vh]"
         }
       >
-        <div className={hideRedundantChrome ? "px-3 pt-2 pb-1" : "px-3 py-4"}>
+        <div className={hideRedundantChrome ? "px-1 pb-1" : "px-3 py-4"}>
           <CardHand
             cards={me.hand ?? []}
             onCardClick={onCardClick}
@@ -266,21 +265,6 @@ export function PlayerTurnBar({
             peekResetSignal={peekResetSignal}
           />
         </div>
-        {hideRedundantChrome && (
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 9,
-              color: "rgba(245,234,208,0.45)",
-              letterSpacing: "0.08em",
-              textAlign: "center",
-              padding: "0 0 6px",
-              textTransform: "uppercase",
-            }}
-          >
-            {t.game.hoverHint}
-          </div>
-        )}
       </div>
     </div>
   );

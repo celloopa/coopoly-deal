@@ -1,0 +1,135 @@
+.deal-feedback {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 39;
+  overflow: hidden;
+  contain: strict;
+}
+.deal-feedback > span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font: 900 15px/1.2 var(--font-display, sans-serif);
+}
+.deal-feedback .halo {
+  --light: #ffcf55;
+  border: 2px solid var(--light);
+  border-radius: 10px;
+  box-shadow:
+    0 0 13px var(--light),
+    inset 0 0 12px var(--light);
+}
+.deal-feedback .amber {
+  --light: #ffad42;
+  background: #ffae2820;
+}
+.deal-feedback .crimson {
+  --light: #ff435f;
+  background: #ed183028;
+}
+.deal-feedback .burst {
+  background:
+    linear-gradient(
+      110deg,
+      transparent 18%,
+      #fff8bc88 46%,
+      #fffcebdd 49%,
+      transparent 55%
+    ),
+    repeating-conic-gradient(
+      from 5deg,
+      #ffcf5540 0deg 5deg,
+      transparent 5deg 20deg
+    );
+}
+.deal-feedback .badge,
+.deal-feedback .receipt {
+  padding: 5px 9px;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px #0006;
+  color: #10291f;
+  background: #fff2d4;
+  border-top: 5px solid #42ad81;
+}
+.deal-feedback .badge.gold {
+  background: #ffda72;
+  border: 2px solid #fff0b8;
+  color: #542b04;
+  transform: translate(-50%, -50%) rotate(-5deg);
+}
+.deal-feedback .shield,
+.deal-feedback .stolen {
+  color: #fff5dd;
+  background: #bb1937;
+  border: 2px solid #ff9c87;
+}
+.deal-feedback .shield {
+  border-radius: 6px 6px 50% 50%;
+  padding: 7px 12px 12px;
+}
+.deal-feedback .stolen {
+  padding: 12px 7px;
+}
+[data-hand-slot][data-selected] {
+  translate: 0 -14px;
+}
+[data-hand-slot][data-peeking] {
+  translate: 0 -26px;
+}
+[data-deal-zoom] [data-hand-slot][data-peeking] {
+  scale: 1.1;
+}
+[data-deal-zoom] [data-deal-preview]:popover-open {
+  scale: 1.18;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-hand-slot] {
+    transition:
+      translate 85ms ease-out,
+      scale 100ms ease-out;
+  }
+}
+/* Trim the 16px board gutter only between adjacent partial-set cells. */
+div:has(> [data-property-drop-zone] > .deal-loose)
+  + div:has(> [data-property-drop-zone] > .deal-loose) {
+  margin-inline-start: -2px;
+}
+.deal-loose {
+  display: grid;
+  isolation: isolate;
+  --stack-step: 30px;
+}
+.deal-stack-card {
+  grid-area: 1 / 1;
+  align-self: start;
+  margin-top: calc(var(--stack-index) * var(--stack-step));
+  border-radius: var(--r-card);
+  transform-origin: center top;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-partial-set] > .deal-stack-card {
+  cursor: pointer;
+}
+.deal-stack-card[data-stack-front] {
+  z-index: 30;
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 10px 22px -6px rgb(0 0 0 / 60%);
+}
+@media (hover: hover) {
+  .deal-stack-card:not([data-dismissed]):hover {
+    z-index: 30;
+    transform: translateY(-4px) scale(1.03);
+    box-shadow: 0 10px 22px -6px rgb(0 0 0 / 60%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deal-feedback {
+    display: none;
+  }
+  [data-hand-slot],
+  .deal-stack-card,
+  [data-inspect-card] {
+    transition: none;
+  }
+}

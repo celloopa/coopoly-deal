@@ -32,6 +32,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { CreditsModal } from "../common/CreditsModal";
 import { ShareModal } from "./ShareModal";
 import { useModalParam } from "../../hooks/useModalParam";
+import { TableFeedback } from "./TableFeedback";
 import { TopBar } from "./layout/Chrome";
 import { GameTableDesktop } from "./layout/GameTableDesktop";
 import { GameTableCompact } from "./layout/GameTableCompact";
@@ -168,7 +169,7 @@ export function GameTable({
   useEffect(() => {
     if (selectedCard && !isCardStillInHand) {
       console.log("[GameTable] Card no longer in hand, closing dialog");
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setSelectedCard(null);
     }
   }, [selectedCard, isCardStillInHand]);
@@ -182,11 +183,11 @@ export function GameTable({
   // orphaned prompt over a turn that's no longer ours.
   useEffect(() => {
     // A card picked last turn must not play on the first tap of the next.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     setArmedCardId(null);
     if (selectedCard && !isMyTurn) {
       console.log("[GameTable] Turn ended while dialog open, closing");
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setSelectedCard(null);
       setToast(t.game.timesUp);
     }
@@ -215,7 +216,7 @@ export function GameTable({
 
   useEffect(() => {
     if (!isMyTurn) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setIsDiscarding(false);
     }
   }, [isMyTurn]);
@@ -343,7 +344,7 @@ export function GameTable({
   // picks the card out, so nothing is played by a stray touch; tapping it
   // again plays it. Drops go straight to handleCardClick and are unaffected.
   const handleHandCardTap = (card: Card) => {
-    if (tapToConfirm && armedCardId !== card.id) {
+    if ((tapToConfirm || layoutMode === "compact") && armedCardId !== card.id) {
       if (isMyTurn && turnPhase !== TurnPhase.ActionPending) {
         setArmedCardId(card.id);
       }
@@ -442,11 +443,10 @@ export function GameTable({
       }
       onPlayToProperty(card.id, color);
     },
-    [onPlayToProperty, setToast],
+    [onPlayToProperty, setToast, t, useSocialistTheme],
   );
 
-  const handleCreateNewSet = useCallback(
-    (card: Card) => {
+  const handleCreateNewSet = (card: Card) => {
       // Wildcards / rainbow cards have no inherent single color — defer
       // to the tap-to-play dialog (CardActionDialog) which lets the
       // player pick a color.
@@ -467,9 +467,7 @@ export function GameTable({
         return;
       }
       onPlayToProperty(card.id, color);
-    },
-    [me, onPlayToProperty, setToast, useSocialistTheme],
-  );
+    };
 
   if (gameState.phase === GamePhase.Finished) {
     return (
@@ -515,6 +513,9 @@ export function GameTable({
     me?.hand?.length ?? 0,
   ].join("|");
 
+  const docked = layoutMode === "table" && !!me;
+  const summary = <TurnSummary docked={docked} rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(v => !v)} />;
+
   // Bottom bar (turn pill + end turn + hand) — shared across both layouts.
   const bottomBar = me ? (
     <div ref={turnControlsRef}>
@@ -535,6 +536,7 @@ export function GameTable({
         onCreateNewSet={handleCreateNewSet}
         setDraggingCard={setDraggingCard}
         hideRedundantChrome={layoutMode === "table"}
+        summary={docked ? summary : undefined}
         peekResetSignal={peekResetSignal}
       />
     </div>
@@ -551,9 +553,10 @@ export function GameTable({
           Timer resumes in <b className="text-lg tabular-nums">{resumeIn}s</b>
         </div>
       )}
+      <TableFeedback gameState={gameState} playerId={playerId} />
       <OpeningRoll key={gameState.startedAt} game={gameState} />
       <TopBar
-        summary={<TurnSummary rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
+        summary={docked ? null : summary}
         roomCode={gameState.id}
         compact={layoutMode === "compact"}
         useSocialistTheme={!!useSocialistTheme}
@@ -578,6 +581,7 @@ export function GameTable({
       {/* Game area — branches on layout mode */}
       {layoutMode === "table" ? (
         <GameTableDesktop
+          summary={summary}
           waitingIds={waitingIds}
           gameState={gameState}
           playerId={playerId}
@@ -594,6 +598,7 @@ export function GameTable({
       ) : (
         <>
           <GameTableCompact
+            onCancelSelection={() => setArmedCardId(null)}
             waitingIds={waitingIds}
             paused={resumeIn > 0 || gameState.turn?.pausedTimeLeft != null}
             timeLeft={timeLeft}

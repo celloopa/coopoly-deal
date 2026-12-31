@@ -116,7 +116,7 @@ export function TopBar({
             textOverflow: "ellipsis",
           }}
         >
-          {useSocialistTheme ? <><GoldStar size={compact ? 16 : 19} /> {t.socialist.title}</> : t.lobby.title}
+          {useSocialistTheme ? <><GoldStar size={compact ? 16 : 19} /> {t.socialist.title}</> : compact ? "Deal" : t.lobby.title}
         </div>
         <div
           style={{
@@ -190,9 +190,9 @@ export function TopBar({
           <BookOpen size={16} />
         </IconButton>}
         {summary}
-        <IconButton title={t.game.settings} onClick={onSettings}>
+        {onSettings && <IconButton title={t.game.settings} onClick={onSettings}>
           <Settings size={14} />
-        </IconButton>
+        </IconButton>}
         {showResign && onResign && (
           <button
             onClick={() => setConfirmResign(true)}
@@ -514,7 +514,7 @@ export function TurnPill({ status = "your", label, sub }: TurnPillProps) {
 }
 
 // ────────────────────────────────────────────────────────────────────
-// OpponentSeat — one opponent's chip in the rail. Click to make active.
+// OpponentSeat — one opponent's chip in the rail. Toggle to filter tables.
 // ────────────────────────────────────────────────────────────────────
 
 export interface OpponentSeatPlayer {
@@ -543,373 +543,191 @@ export interface OpponentSeatPlayer {
 
 interface OpponentSeatProps {
   player: OpponentSeatPlayer;
-  isActive: boolean;
-  scale?: number;
-  onClick?: () => void;
+  isSelected: boolean;
+  isAllSelected: boolean;
+  compact?: boolean;
+  onClick: () => void;
 }
 
 export function OpponentSeat({
   player,
-  isActive,
-  scale = 1,
+  isSelected,
+  isAllSelected,
   compact = false,
   onClick,
-}: OpponentSeatProps & { compact?: boolean }) {
-  const onTurn = !!player.isCurrentTurn;
-  const waiting = !!player.isWaitingForAction;
+}: OpponentSeatProps) {
   const away = player.connected === false;
-  const accent = "var(--accent, #f0c14a)";
-
-  // ── Compact mode: small pill with avatar + name ──────────────
-  if (compact) {
-    const s = 0.85;
-    return (
-      <button
-        data-opp-id={player.id}
-        onClick={onClick}
-        style={{
-          flex: "0 0 auto",
-          scrollSnapAlign: "center",
-          padding: "4px 8px 4px 4px",
-          borderRadius: 999,
-          background: onTurn
-            ? "linear-gradient(180deg, rgba(28,22,20,0.7) 0%, rgba(16,10,8,0.85) 100%)"
-            : isActive
-              ? "rgba(0,0,0,0.35)"
-              : "rgba(0,0,0,0.18)",
-          border: "none",
-          boxShadow: onTurn
-            ? `0 0 0 1px ${accent}55, 0 0 12px -4px ${accent}66`
-            : isActive
-              ? "inset 0 0 0 1px rgba(255,255,255,0.1)"
-              : "inset 0 0 0 1px rgba(255,255,255,0.04)",
-          cursor: "pointer",
-          color: "#f5ead0",
-          opacity: away ? 0.4 : onTurn ? 1 : isActive ? 0.95 : 0.6,
-          transition: "all var(--d-base) var(--ease-out-soft)",
-          display: "flex",
-          alignItems: "center",
-          gap: 5,
-          whiteSpace: "nowrap",
-        }}
-      >
-        <div style={{ position: "relative", flexShrink: 0 }}>
-          <div
-            style={{
-              width: 26 * s,
-              height: 26 * s,
-              borderRadius: 999,
-              background: `linear-gradient(180deg, ${player.color}, color-mix(in oklab, ${player.color} 55%, #000))`,
-              color: "#1a1208",
-              fontFamily: "var(--font-display)",
-              fontWeight: 800,
-              fontSize: 11,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4)",
-            }}
-          >
-            {player.initial}
-          </div>
-          {waiting && <span className="absolute inset-0 flex items-center justify-center"><ResponseBadge /></span>}
-        </div>
-        <span
-          style={{
-            fontFamily: "var(--font-ui)",
-            fontSize: 11,
-            fontWeight: 600,
-            maxWidth: 56,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          }}
-        >
-          {player.name}
-        </span>
-        <span
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 9,
-            color: player.color,
-            flexShrink: 0,
-          }}
-        >
-          {player.sets}/{player.totalSetsNeeded}
-        </span>
-        <span
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 9,
-            color: "rgba(245,234,208,0.5)",
-            flexShrink: 0,
-          }}
-        >
-          <b className="text-[11px] text-emerald-200">${player.money}M</b>
-        </span>
-      </button>
-    );
-  }
-
-  // ── Full-size mode (desktop) ─────────────────────────────────
+  const size = compact ? 22 : 25;
   return (
     <button
+      type="button"
       data-opp-id={player.id}
+      aria-pressed={isSelected}
+      disabled={away}
       onClick={onClick}
+      className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full whitespace-nowrap transition-colors disabled:cursor-default"
       style={{
-        flex: "0 0 auto",
-        width: 280 * scale,
-        scrollSnapAlign: "center",
-        padding: 12 * scale,
-        borderRadius: 14,
-        background: onTurn
-          ? "linear-gradient(180deg, rgba(28,22,20,0.7) 0%, rgba(16,10,8,0.85) 100%)"
-          : isActive
-            ? "rgba(0,0,0,0.32)"
-            : "rgba(0,0,0,0.18)",
-        border: "none",
-        boxShadow: onTurn
-          ? `inset 0 1px 0 rgba(255,255,255,0.08), 0 0 0 1px ${accent}55, 0 0 18px -4px ${accent}66`
-          : isActive
-            ? "inset 0 1px 0 rgba(255,255,255,0.06), inset 0 0 0 1px rgba(255,255,255,0.08)"
-            : "inset 0 1px 0 rgba(255,255,255,0.04), inset 0 0 0 1px rgba(255,255,255,0.04)",
-        cursor: "pointer",
-        textAlign: "left",
-        color: "#f5ead0",
-        opacity: away ? 0.4 : onTurn ? 1 : isActive ? 0.92 : 0.65,
-        transition: "all var(--d-base) var(--ease-out-soft)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 8 * scale,
-        position: "relative",
+        width: "auto",
+        padding: compact ? "4px 8px 4px 4px" : "4px 10px 4px 5px",
+        background: isSelected ? "var(--surface-tray-elevated)" : "var(--surface-inset)",
+        border: "1px solid " + (player.isCurrentTurn
+          ? "var(--accent)"
+          : isSelected ? "var(--ink-primary)" : "var(--surface-hairline)"),
+        color: "var(--ink-primary)",
+        opacity: away || (!isAllSelected && !isSelected) ? 0.52 : 1,
       }}
     >
-      <div
-        style={{ display: "flex", alignItems: "center", gap: 10 * scale }}
+      <span
+        className="relative grid shrink-0 place-items-center rounded-full font-extrabold"
+        style={{
+          width: size,
+          height: size,
+          background: `linear-gradient(180deg, ${player.color}, color-mix(in oklab, ${player.color} 55%, #000))`,
+          color: "#1a1208",
+          fontFamily: "var(--font-display)",
+          fontSize: compact ? 11 : 14,
+          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4)",
+        }}
       >
-        <div style={{ position: "relative", flexShrink: 0 }}>
-          <div
-            style={{
-              width: 32 * scale,
-              height: 32 * scale,
-              borderRadius: 999,
-              background: `linear-gradient(180deg, ${player.color}, color-mix(in oklab, ${player.color} 55%, #000))`,
-              color: "#1a1208",
-              fontFamily: "var(--font-display)",
-              fontWeight: 800,
-              fontSize: 14 * scale,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4)",
-            }}
-          >
-            {player.initial}
-          </div>
-          {waiting && <span className="absolute inset-0 flex items-center justify-center"><ResponseBadge /></span>}
-        </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: 13 * scale,
-              fontWeight: 700,
-              letterSpacing: "-0.01em",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {player.name}
-          </div>
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 10 * scale,
-              color: "rgba(245,234,208,0.65)",
-            }}
-          >
-            <span style={{ color: player.color }}>
-              {player.sets}/{player.totalSetsNeeded}
-            </span>{" "}
-            · <b className="text-xs text-emerald-200">${player.money}M</b> · {player.handCount}c
-          </div>
-        </div>
-      </div>
+        {player.initial}
+        {player.isWaitingForAction && (
+          <span className="absolute inset-0 grid place-items-center"><ResponseBadge /></span>
+        )}
+      </span>
+      <span className={compact ? "max-w-14 truncate text-[11px] font-semibold" : "max-w-28 truncate text-[13px] font-bold"}>
+        {player.name}
+      </span>
+      <span className="font-mono text-[11px] text-(--ink-muted)">{player.handCount}c</span>
     </button>
   );
 }
 
-// ────────────────────────────────────────────────────────────────────
-// OpponentRail — horizontal scroll-snap rail of OpponentSeat chips.
-// ────────────────────────────────────────────────────────────────────
-
 interface OpponentRailProps {
   myPosition: number;
   players: OpponentSeatPlayer[];
-  activeId: string | null;
+  selectedOppIds: string[];
+  isAllSelected: boolean;
+  onSelectAll: () => void;
   onSelect: (id: string) => void;
+  leadingAction?: ReactNode;
   compact?: boolean;
-  /** Imperative scroll ref so a parent can step the rail with nav arrows. */
-  railRef?: React.RefObject<HTMLDivElement | null>;
-  onScrollLeft?: () => void;
-  onScrollRight?: () => void;
 }
 
 export function OpponentRail({
   myPosition,
   players,
-  activeId,
+  selectedOppIds,
+  isAllSelected,
+  onSelectAll,
   onSelect,
+  leadingAction,
   compact = false,
-  railRef,
-  onScrollLeft,
-  onScrollRight,
 }: OpponentRailProps) {
   const { t } = useI18n();
-  const scale = compact ? 0.78 : 1;
-  const showArrows = !compact && players.length > 1 && !!onScrollLeft && !!onScrollRight;
-
-  // Internal ref for auto-scroll; also fed to external railRef if provided.
-  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-
-  // Auto-scroll the rail to keep the active chip visible.
+  const rail = useRef<HTMLDivElement>(null);
+  const seatsRef = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(false);
   useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container || !activeId) return;
-    const chip = container.querySelector(
-      `[data-opp-id="${activeId}"]`,
-    ) as HTMLElement | null;
-    if (!chip) return;
-    chip.scrollIntoView({
-      behavior: "smooth",
-      inline: "center",
-      block: "nearest",
-    });
-  }, [activeId]);
+    const container = rail.current;
+    const content = seatsRef.current;
+    if (!container || !content) return;
+    // Measure the seats without the arrow gutters so resizing can hide both arrows.
+    const measure = () => setOverflow(content.scrollWidth > container.clientWidth + 2);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
 
+  useEffect(() => {
+    function switchSeat(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey ||
+          !/^[0-9]$/.test(e.key) || (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.closest("input,textarea,select,[role=textbox]"))) ||
+          document.querySelector("dialog[open],[aria-modal=true]")) return;
+      if (e.key === "0") {
+        onSelectAll();
+      } else {
+        const seat = players[Number(e.key) - 1];
+        if (seat) onSelect(seat.id);
+      }
+    }
+    window.addEventListener("keydown", switchSeat);
+    return () => window.removeEventListener("keydown", switchSeat);
+  }, [players, onSelect, onSelectAll]);
+
+  const isMyTurn = myPosition === 0;
   const seats = players.map(p => (
     <OpponentSeat
       key={p.id}
       player={p}
-      isActive={p.id === activeId}
-      scale={compact ? 1 : scale}
+      isSelected={selectedOppIds.includes(p.id)}
+      isAllSelected={isAllSelected}
       compact={compact}
       onClick={() => onSelect(p.id)}
     />
   ));
   if (myPosition >= 0) {
     seats.splice(myPosition, 0,
-      <span key="self" className="shrink-0 whitespace-nowrap rounded-full border border-amber-200/40 bg-amber-300/15 px-2 py-1 text-xs font-bold text-amber-200">
-        {myPosition === 0 ? t.game.yourTurn : myPosition === 1 ? t.common.next + " · " + t.common.you : "#" + (myPosition + 1) + " · " + t.common.you}
+      <span
+        key="self"
+        role="img"
+        aria-label={isMyTurn ? t.game.yourTurn : t.common.you}
+        className="grid shrink-0 place-items-center rounded-full border font-bold"
+        style={{
+          width: compact ? 24 : 28,
+          height: compact ? 24 : 28,
+          fontSize: compact ? 9 : 10,
+          borderColor: isMyTurn ? "var(--accent)" : "var(--surface-hairline-strong)",
+          background: isMyTurn ? "var(--accent)" : "var(--surface-inset)",
+          color: isMyTurn ? "#281900" : "var(--ink-muted)",
+        }}
+      >
+        You
       </span>
     );
   }
 
-  return (
-    <div
-      style={{
-        position: "relative",
-        height: compact ? 40 : 78,
-        flexShrink: 0,
-      }}
-    >
-      <div
-        ref={(el) => {
-          scrollContainerRef.current = el;
-          if (railRef && typeof railRef === "object") {
-            (railRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
-          }
-        }}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: compact ? "flex-start" : "safe center",
-          gap: compact ? undefined : 18,
-          overflowX: "auto",
-          scrollSnapType: compact ? "none" : "x mandatory",
-          padding: compact ? "4px 12px" : "8px 52px",
-          height: "100%",
-          scrollbarWidth: "none",
-        }}
-        className="scrollbar-hide"
+  function arrow(direction: -1 | 1) {
+    if (compact || !overflow) return null;
+    return (
+      <button
+        type="button"
+        aria-label={direction < 0 ? t.ui.previousOpponent : t.ui.nextOpponent}
+        className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full bg-(--surface-tray-elevated) text-lg text-(--ink-primary) shadow-md"
+        onClick={() => rail.current?.scrollBy({
+          left: direction * Math.max(100, rail.current.clientWidth * 0.7),
+          behavior: "smooth",
+        })}
       >
-        {compact ? (
-          /* Inner wrapper centers via auto margins when chips fit, and
-             naturally overflows/scrolls when they don't — avoids the
-             justify-content:center clipping bug on the first chip. */
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              margin: "0 auto",
-              width: "fit-content",
-              flexShrink: 0,
-            }}
-          >
+        {direction < 0 ? "‹" : "›"}
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 shrink-0 items-center justify-center gap-2 px-1" style={{ height: compact ? 40 : 56 }}>
+      {leadingAction}
+      <button
+        type="button"
+        title={t.ui.allOpponents}
+        aria-pressed={isAllSelected}
+        onClick={onSelectAll}
+        className="shrink-0 cursor-pointer rounded-full border border-(--surface-hairline) px-2.5 py-1 text-xs font-bold text-(--ink-secondary) aria-pressed:border-(--accent) aria-pressed:bg-(--surface-tray-elevated) aria-pressed:text-(--accent)"
+      >
+        All
+      </button>
+      <span className="h-5 w-px shrink-0 bg-(--surface-hairline-strong)" />
+      <div className="flex min-w-0 items-center gap-1">
+        {arrow(-1)}
+        <div ref={rail} className="scrollbar-hide min-w-0 overflow-x-auto">
+          <div ref={seatsRef} className="flex w-max items-center gap-1.5">
             {seats}
           </div>
-        ) : seats}
-        {!compact && <div style={{ flex: "0 0 1px" }} />} {/* gap sentinel for scroll-snap */}
+        </div>
+        {arrow(1)}
       </div>
-      {showArrows && (
-        <>
-          <button
-            onClick={onScrollLeft}
-            aria-label={t.ui.previousOpponent}
-            style={{
-              position: "absolute",
-              top: "50%",
-              left: 24,
-              transform: "translateY(-50%)",
-              width: 36,
-              height: 36,
-              borderRadius: 999,
-              background: "rgba(0,0,0,0.55)",
-              border: "none",
-              boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 12px rgba(0,0,0,0.4)",
-              color: "#f5ead0",
-              fontSize: 18,
-              cursor: "pointer",
-              zIndex: 7,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              lineHeight: 1,
-            }}
-          >
-            ‹
-          </button>
-          <button
-            onClick={onScrollRight}
-            aria-label={t.ui.nextOpponent}
-            style={{
-              position: "absolute",
-              top: "50%",
-              right: 24,
-              transform: "translateY(-50%)",
-              width: 36,
-              height: 36,
-              borderRadius: 999,
-              background: "rgba(0,0,0,0.55)",
-              border: "none",
-              boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 12px rgba(0,0,0,0.4)",
-              color: "#f5ead0",
-              fontSize: 18,
-              cursor: "pointer",
-              zIndex: 7,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              lineHeight: 1,
-            }}
-          >
-            ›
-          </button>
-        </>
-      )}
     </div>
   );
 }
