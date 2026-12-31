@@ -1,4 +1,5 @@
-import { BankTotal, ResponseBadge } from "./TableIndicators";
+import { BankGroup } from "./BankGroup";
+import { ResponseBadge } from "./TableIndicators";
 import { CardGroup } from "./CardGroup";
 import { motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
@@ -74,7 +75,7 @@ export function OpponentTables({
       className="grid shrink-0 items-start gap-2 text-[#f5ead0]"
       style={{
         gridTemplateColumns:
-          "repeat(auto-fit,minmax(min(100%, clamp(158px, 22vw, 260px)),1fr))",
+          "repeat(auto-fit,minmax(min(100%, clamp(148px, 23vw, 248px)),1fr))",
       }}
     >
       {players.map((p) => (
@@ -128,7 +129,7 @@ export function OpponentTables({
                 <Layers3 size={15} />
               </button>
             )}
-            <BankTotal amount={p.bank.reduce((n, c) => n + c.value, 0)} />
+            <BankGroup owner={p.name} cards={p.bank} />
           </div>
           {!collapsed.includes(p.id) && (
             <div className="mt-1 flex flex-wrap items-start gap-1.5">
@@ -154,14 +155,6 @@ export function OpponentTables({
                   />
                 );
               })}
-              {p.bank.length > 0 && (
-                <CardGroup
-                  title={soc ? t.socialist.bank : t.common.bank}
-                  cards={p.bank}
-                  owner={p.name}
-                  names={p.bank.map(label)}
-                />
-              )}
               {!p.properties.length && !p.bank.length && (
                 <span className="text-xs text-white/60">
                   {t.game.noProperties}

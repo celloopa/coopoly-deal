@@ -180,11 +180,12 @@ function PropertyBanner({
           fontWeight: 600,
           fontSize: 9.5 * fontScale,
           letterSpacing: "0.01em",
-          textTransform: "uppercase",
+          textTransform: "var(--property-name-case, uppercase)",
           flex: 1,
           overflow: "hidden",
           textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
+          whiteSpace: "var(--property-name-wrap, nowrap)",
+          overflowWrap: "anywhere",
         }}
       >
         {name}
