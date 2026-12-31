@@ -2,6 +2,11 @@ import { createPortal } from "react-dom";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Check,
+  House,
+  Hotel,
+  Sparkles,
+  Zap,
+  Landmark,
   ChevronDown,
   Columns2,
   Layers3,
@@ -36,25 +41,63 @@ export function OpponentTables({ players, highlight, focusPlayer }: Props) {
   const soc = useGameStore((s) => s.useSocialistTheme);
   const colorName = (color: PropertyColor) =>
     getPropertyColorLabel(t, color, soc);
-  function chip(card: Card) {
+  const [selected, setSelected] = useState<string | null>(null);
+  function label(card: Card) {
     const name =
-      card.type === CardType.Money
-        ? ""
-        : card.type === CardType.Property && card.name
-          ? getPropertyName(card.name, soc)
-          : [
-              getCardTypeLabel(t, card.type, soc),
-              card.colors?.map(colorName).join("/"),
-            ]
-              .filter(Boolean)
-              .join(" ");
+      card.type === CardType.Property && card.name
+        ? getPropertyName(card.name, soc)
+        : [
+            getCardTypeLabel(t, card.type, soc),
+            card.colors?.map(colorName).join("/"),
+          ]
+            .filter(Boolean)
+            .join(" ");
+    return name + " · " + card.value + "M";
+  }
+
+  function miniCard(card: Card, setColor?: PropertyColor) {
+    const wild = card.type === CardType.PropertyWildcard;
+    const colors =
+      wild && card.colors?.length ? card.colors : setColor ? [setColor] : [];
+    const Icon = wild
+      ? Sparkles
+      : card.type === CardType.House
+        ? House
+        : card.type === CardType.Hotel
+          ? Hotel
+          : card.type === CardType.Property
+            ? Landmark
+            : card.type === CardType.Money
+              ? null
+              : Zap;
+    const active = selected === card.id;
     return (
-      <span
+      <button
         key={card.id}
-        className="rounded bg-white/10 px-1.5 py-0.5 text-xs break-words"
+        type="button"
+        title={label(card)}
+        aria-label={label(card)}
+        aria-pressed={active}
+        onClick={() => setSelected(active ? null : card.id)}
+        className={`flex w-7 shrink-0 cursor-pointer flex-col items-center overflow-hidden rounded-[4px] border border-white/60 bg-[#fff7e6] text-[11px] font-extrabold text-[#251e15] shadow-sm hover:ring-2 hover:ring-white/60 aria-pressed:ring-2 aria-pressed:ring-amber-300 ${setColor ? "h-10" : "h-7"}`}
       >
-        {name} <b className="text-amber-200 tabular-nums">{card.value}M</b>
-      </span>
+        <span
+          className="flex h-2 w-full shrink-0"
+          style={{ background: `var(--m-${card.value}, #b8b8b8)` }}
+        >
+          {colors.map((c) => (
+            <span
+              key={c}
+              className="flex-1"
+              style={{ background: PROPERTY_COLOR_HEX[c] }}
+            />
+          ))}
+        </span>
+        <span className="flex flex-1 flex-col items-center justify-center leading-none tabular-nums">
+          {setColor && Icon && <Icon size={12} className="mb-0.5" />}
+          {card.value}M
+        </span>
+      </button>
     );
   }
 
@@ -63,7 +106,7 @@ export function OpponentTables({ players, highlight, focusPlayer }: Props) {
       className="grid shrink-0 items-start gap-2 text-[#f5ead0]"
       style={{
         gridTemplateColumns:
-          "repeat(auto-fit,minmax(min(100%, clamp(150px, 23vw, 280px)),1fr))",
+          "repeat(auto-fit,minmax(min(100%, clamp(138px, 19vw, 228px)),1fr))",
       }}
     >
       {players.map((p) => (
@@ -110,8 +153,8 @@ export function OpponentTables({ players, highlight, focusPlayer }: Props) {
           </div>
           <div hidden={collapsed.includes(p.id)}>
             {p.bank.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-1">
-                {p.bank.map(chip)}
+              <div className="my-1 flex flex-wrap gap-1">
+                {p.bank.map((card) => miniCard(card))}
               </div>
             )}
             {!p.properties.length && (
@@ -119,34 +162,55 @@ export function OpponentTables({ players, highlight, focusPlayer }: Props) {
                 {t.game.noProperties}
               </span>
             )}
-            {p.properties.map((set) => (
-              <div
-                key={set.cards[0]?.id ?? set.color}
-                className="mt-2 border-s-4 ps-2"
-                style={{ borderColor: PROPERTY_COLOR_HEX[set.color] }}
-              >
-                <div className="mb-1 flex items-center gap-1 text-xs font-semibold">
-                  {colorName(set.color)}
-                  {set.color !== PropertyColor.Unassigned && (
-                    <span>
-                      {set.cards.length}/{SET_SIZE[set.color]}
-                    </span>
-                  )}
-                  {isSetComplete(set) && (
-                    <Check
-                      size={14}
-                      className="text-emerald-300"
-                      aria-label={t.finished.completeSets}
-                    />
-                  )}
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              {p.properties.map((set) => (
+                <div
+                  key={set.cards[0]?.id ?? set.color}
+                  className="mt-1 min-w-0 max-w-full"
+                >
+                  <div className="mb-1 flex items-center gap-1 text-xs font-semibold">
+                    {colorName(set.color)}
+                    {set.color !== PropertyColor.Unassigned && (
+                      <span>
+                        {set.cards.length}/{SET_SIZE[set.color]}
+                      </span>
+                    )}
+                    {isSetComplete(set) && (
+                      <Check
+                        size={14}
+                        className="text-emerald-300"
+                        aria-label={t.finished.completeSets}
+                      />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {set.cards.map((card) => miniCard(card, set.color))}
+                    {set.house && miniCard(set.house, set.color)}
+                    {set.hotel && miniCard(set.hotel, set.color)}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {set.cards.map(chip)}
-                  {set.house && chip(set.house)}
-                  {set.hotel && chip(set.hotel)}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            {selected &&
+              [
+                ...p.bank,
+                ...p.properties.flatMap((set) => [
+                  ...set.cards,
+                  set.house,
+                  set.hotel,
+                ]),
+              ].map(
+                (card) =>
+                  card?.id === selected && (
+                    <p
+                      key={card.id}
+                      role="status"
+                      className="mt-2 break-words text-xs text-amber-200"
+                    >
+                      {label(card)}
+                    </p>
+                  ),
+              )}
           </div>
         </section>
       ))}
