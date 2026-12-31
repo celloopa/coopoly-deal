@@ -234,7 +234,14 @@ export function PlayerTurnBar({
         )}
 
         {/* Turn info - center */}
-        <div style={textScale > 1 ? { zoom: textScale } : undefined} className={hideRedundantChrome ? "w-full text-center [&>div.inline-flex]:p-1 [&_p]:text-[10px] [&_p]:leading-3 [&_p>span]:hidden" : "flex-1 text-center"}>
+        <div
+          style={textScale > 1 ? { zoom: textScale } : undefined}
+          className={
+            hideRedundantChrome
+              ? `${!isMyTurn ? "flex flex-1 flex-col items-center justify-center " : ""}w-full text-center [&>div.inline-flex]:p-1 [&_p]:text-[10px] [&_p]:leading-3 [&_p>span]:hidden`
+              : "flex-1 text-center"
+          }
+        >
           {needsDiscard && gameState.settings.maxHandSize !== 999 ? (
             <div className="inline-flex bg-red-500/20 border border-red-500/50 rounded px-2 py-1 shadow-lg backdrop-blur-sm animate-pulse">
               <p className="text-red-200 text-xs font-semibold text-center flex items-center gap-1">
@@ -248,15 +255,38 @@ export function PlayerTurnBar({
               </p>
             </div>
           ) : (
-            <div className={hideRedundantChrome ? "flex items-center justify-center gap-2 [&_svg]:size-3.5 [&_[role=status]]:gap-1 [&_strong]:text-lg [&_[role=timer]]:text-[16px] [&_[role=timer].text-white]:text-amber-200" : "flex flex-wrap items-center justify-center gap-3"}>
+            <div
+              className={
+                hideRedundantChrome
+                  ? isMyTurn
+                    ? "flex items-center justify-center gap-2 [&_svg]:size-3.5 [&_[role=status]]:gap-1 [&_strong]:text-lg [&_[role=timer]]:text-[16px] [&_[role=timer].text-white]:text-amber-200"
+                    : `flex w-full flex-col items-center justify-center ${short ? "gap-0.5 [&_svg]:size-3.5 [&_[role=timer]]:text-[17px]" : "gap-1.5 [&_svg]:size-4 [&_[role=timer]]:text-[22px]"} [&_[role=timer].text-white]:text-amber-200`
+                  : "flex flex-wrap items-center justify-center gap-3"
+              }
+            >
               {isMyTurn ? (
-                <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
+                <>
+                  <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
+                  <TurnClock seconds={timeLeft} paused={paused} />
+                </>
+              ) : hideRedundantChrome ? (
+                <>
+                  <TurnClock seconds={timeLeft} paused={paused} />
+                  <span
+                    title={currentTurnPlayer?.name}
+                    className={`w-full text-xs font-semibold leading-tight text-(--ink-primary) ${short ? "truncate" : "line-clamp-2 break-words"}`}
+                  >
+                    {currentTurnPlayer?.name}
+                  </span>
+                </>
               ) : (
-                <span className="max-w-full truncate text-sm font-semibold text-(--ink-primary)">
-                  {currentTurnPlayer?.name}
-                </span>
+                <>
+                  <span className="max-w-full truncate text-sm font-semibold text-(--ink-primary)">
+                    {currentTurnPlayer?.name}
+                  </span>
+                  <TurnClock seconds={timeLeft} paused={paused} />
+                </>
               )}
-              <TurnClock seconds={timeLeft} paused={paused} />
             </div>
           )}
         </div>
