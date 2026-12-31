@@ -14,6 +14,7 @@ import { RulesButton } from "../common/RulesButton";
 import { GameSettingsPanel } from "./GameSettingsPanel";
 import { RoomQrCode } from "./RoomQrCode";
 import { CopyRoomLinkButton } from "./CopyRoomLinkButton";
+import { InstallAppCard } from "./InstallAppCard";
 import { useModalParam } from "../../hooks/useModalParam";
 import { type GameSettings } from "../../types/game";
 import { useI18n } from "../../i18n";
@@ -207,6 +208,9 @@ export function WaitingRoom({
               </button>
               {showAlertHint && alerts.hint && <p role="status" className="mt-2 text-xs text-[var(--ink-muted)]">{alerts.hint}</p>}
             </div>
+          )}
+          {gameState.settings.asyncMode && (
+            <InstallAppCard asyncMode className="mb-3" />
           )}
 
           <div

@@ -17,6 +17,7 @@ import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
 import { getTheme } from "../../theme/colors";
 import { PrimaryButton, SecondaryButton } from "../ui/Button";
+import { InstallAppCard } from "./InstallAppCard";
 
 interface LobbyScreenProps {
   onCreateRoom: (name: string, options?: { asyncMode?: boolean }) => void;
@@ -410,6 +411,8 @@ export function LobbyScreen({
             </SecondaryButton>
           )}
         </div>
+
+        <InstallAppCard className="mt-3" />
 
         {/* Tip jar — small, deferential. Sits beneath the create/join
             card so it doesn't compete for attention with the CTAs. */}
