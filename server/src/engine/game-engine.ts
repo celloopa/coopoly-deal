@@ -696,7 +696,12 @@ export class GameEngine {
 
     this.removeFromHand(player, cardId);
     player.bank.push(card);
-    this.record(state, { kind: "bank", actor: player.name, amount: card.value });
+    this.record(state, {
+      kind: "bank",
+      actor: player.name,
+      amount: card.value,
+      ...(card.type !== CardType.Money ? { card: card.type } : {}),
+    });
     this.incrementPlays(state);
     this.tryAutoEndTurn(state);
     state.lastActivityAt = Date.now();
@@ -1383,7 +1388,15 @@ export class GameEngine {
       }
     }
 
-    this.record(state, { kind: "paid", actor: payer.name, amount: totalPaid });
+    const notable = cardsToTransfer
+      .filter((c) => c.type !== CardType.Money)
+      .map((c) => c.type);
+    this.record(state, {
+      kind: "paid",
+      actor: payer.name,
+      amount: totalPaid,
+      ...(notable.length ? { cards: notable } : {}),
+    });
     action.respondedPlayerIds.push(payerId);
     this.tryResolveAction(state);
     this.checkWin(state, source);

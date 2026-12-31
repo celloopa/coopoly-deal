@@ -236,7 +236,8 @@ export interface TurnState {
 // Public facts only. Keep card IDs, hands and draw results out of the feed.
 export type TurnEvent = { actor: string } & (
   | { kind: "rent"; targets: string[]; color: PropertyColor; amount: number }
-  | { kind: "paid" | "bank"; amount: number }
+  | { kind: "paid"; amount: number; cards?: CardType[] }
+  | { kind: "bank"; amount: number; card?: CardType }
   | { kind: "property"; color: PropertyColor }
   | { kind: "play"; card: CardType; targets?: string[]; amount?: number; color?: PropertyColor }
   | { kind: "no" | "counter" | "accepted" | "blocked" }

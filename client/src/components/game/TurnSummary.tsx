@@ -4,6 +4,7 @@ import { History, X } from "lucide-react";
 import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
 import {
+  CardType,
   getCardTypeLabel,
   getPropertyColorLabel,
   type ClientGameState,
@@ -47,6 +48,9 @@ export function TurnSummary({ rolls, history, open, onToggle, inline, docked }: 
         return e.amount ? (
           <>
             paid <strong>${e.amount}M</strong>
+            {e.cards?.length
+              ? ` (${e.cards.map((c) => getCardTypeLabel(t, c, theme)).join(", ")})`
+              : ""}
           </>
         ) : (
           "had nothing to pay"
@@ -60,7 +64,9 @@ export function TurnSummary({ rolls, history, open, onToggle, inline, docked }: 
       case "accepted":
         return "accepted";
       case "bank":
-        return `banked $${e.amount}M`;
+        return e.card && e.card !== CardType.Money
+          ? `banked ${getCardTypeLabel(t, e.card, theme)} · $${e.amount}M`
+          : `banked $${e.amount}M`;
       case "property":
         return `played a property · ${color(e.color)}`;
       case "play":
