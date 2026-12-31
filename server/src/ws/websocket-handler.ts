@@ -733,6 +733,17 @@ export function createWebSocketHandlers(
       const game = roomManager.getRoom(roomCode);
       if (!game || game.phase !== GamePhase.Playing) return;
 
+      // Hold bots until the opening roll (and any tie-breaks) finishes revealing.
+      const rounds = game.openingRolls?.length ?? 0;
+      if (rounds > 0 && game.startedAt) {
+        const rollMs = (rounds - 1) * 3450 + 3600;
+        const remaining = game.startedAt + rollMs - Date.now();
+        if (remaining > 0) {
+          await new Promise((resolve) => setTimeout(resolve, remaining));
+          continue;
+        }
+      }
+
       if (
         game.turn?.pendingWildcardAssignments &&
         game.turn.pendingWildcardAssignments.length > 0
