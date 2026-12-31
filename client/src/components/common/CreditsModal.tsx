@@ -342,6 +342,17 @@ export function CreditsModal({ isOpen, onClose }: CreditsModalProps) {
                 with push notifications — built on Alex&apos;s engine.
               </p>
             </Section>
+
+            <Section caption="Privacy & Analytics">
+              <p style={{ margin: "0 0 8px" }}>
+                We count app opens, page views and clicks on named features.
+                We never send player names, room codes or typed text to PostHog.
+                We use PostHog without cookies, session recording or heatmaps.
+              </p>
+              <p style={{ margin: 0 }}>
+                {"PostHog receives your IP address with each count and uses it for a rough location (country and city). The counts aren't shared with anyone else."}
+              </p>
+            </Section>
           </div>
         </motion.div>
       </div>

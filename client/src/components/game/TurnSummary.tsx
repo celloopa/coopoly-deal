@@ -1,3 +1,5 @@
+import { buildTurnReplayPayload, describeReplayEvent } from "../../utils/turn-replay";
+import { ReplayActions } from "./TurnReplayPage";
 import { RollHistory } from "./OpeningRoll";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, History, X } from "lucide-react";
@@ -86,38 +88,6 @@ export function TurnSummary({ game, rolls, history, open, onToggle, inline, dock
         );
     }
   }
-  function describePlain(e: TurnEvent): string {
-    switch (e.kind) {
-      case "rent":
-        return `charged ${e.targets.join(", ")} $${e.amount}M rent on ${color(e.color)}${e.targets.length > 1 ? " (each)" : ""}`;
-      case "paid":
-        return e.amount
-          ? `paid $${e.amount}M${e.cards?.length ? ` (${e.cards.map((c) => getCardTypeLabel(t, c, theme)).join(", ")})` : ""}`
-          : "had nothing to pay";
-      case "no":
-        return "said no";
-      case "counter":
-        return "countered with Just Say No";
-      case "blocked":
-        return "blocked the action";
-      case "accepted":
-        return "accepted";
-      case "bank":
-        return e.card && e.card !== CardType.Money
-          ? `banked ${getCardTypeLabel(t, e.card, theme)} · $${e.amount}M`
-          : `banked $${e.amount}M`;
-      case "property":
-        return `played a property · ${color(e.color)}`;
-      case "play":
-        return [
-          `played ${getCardTypeLabel(t, e.card, theme)}`,
-          e.color ? color(e.color) : "",
-          e.targets?.length ? `on ${e.targets.join(", ")}` : "",
-          e.amount ? `$${e.amount}M` : "",
-        ].filter(Boolean).join(" · ");
-    }
-  }
-
   function buildReport(): string {
     const lines: string[] = [];
     if (game) {
@@ -143,7 +113,7 @@ export function TurnSummary({ game, rolls, history, open, onToggle, inline, dock
       history.forEach(({ player, events }, i) => {
         lines.push(`Turn ${i + 1} · ${player}:`);
         if (!events.length) lines.push("  (no moves)");
-        events.forEach((e) => lines.push(`  - ${e.actor} ${describePlain(e)}`));
+        events.forEach((e) => lines.push(`  - ${e.actor} ${describeReplayEvent(e, t, theme)}`));
       });
     } else {
       lines.push("  (no moves yet)");
@@ -248,10 +218,16 @@ export function TurnSummary({ game, rolls, history, open, onToggle, inline, dock
             {!!rolls?.length && <RollHistory rounds={rolls} />}
             {history?.map(({ player, events }, i) => (
               <div key={i}>
-                <h3 className="text-amber-200 text-xs font-bold py-2">
-                  Turn {i + 1} · {player}
-                  {i === history.length - 1 && " · Current"}
-                </h3>
+                <div className="flex items-center justify-between gap-1">
+                  <h3 className="text-amber-200 text-xs font-bold py-2">
+                    Turn {i + 1} · {player}
+                    {i === history.length - 1 && " · Current"}
+                  </h3>
+                  {!!events.length && (
+                    <ReplayActions mode="log" turn={i + 1}
+                      getPayload={() => buildTurnReplayPayload(i + 1, { player, events }, game, theme)} />
+                  )}
+                </div>
                 {events.map((e, j) => (
                   <div
                     key={j}

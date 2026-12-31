@@ -563,6 +563,7 @@ export function GameTable({
     return (
       <>
         <EndGameSummary
+          turnHistory={gameState.turnHistory}
           players={gameState.players}
           winnerId={gameState.winner}
           currentPlayerId={playerId}

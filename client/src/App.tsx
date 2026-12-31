@@ -19,8 +19,10 @@ import { LobbyScreen } from "./components/lobby/LobbyScreen";
 import { PublicGamesScreen } from "./components/lobby/PublicGamesScreen";
 import { WaitingRoom } from "./components/lobby/WaitingRoom";
 import { GameTable } from "./components/game/GameTable";
+import { TurnReplayPage } from "./components/game/TurnReplayPage";
 import { CardTestScreen } from "./components/dev/CardTestScreen";
 import { MaintenanceBanner } from "./components/common/MaintenanceBanner";
+import { initAnalytics, trackCta, trackPageView } from "./utils/analytics";
 import {
   GamePhase,
   type PublicRoomSummary,
@@ -38,6 +40,7 @@ function roomFromPath(path: string) {
 
 export default function App() {
   const feltEdge = useGameStore((state) => getTheme(state.theme).felt2);
+  const location = useLocation();
 
   useLayoutEffect(() => {
     document.documentElement.style.backgroundColor = feltEdge;
@@ -45,9 +48,18 @@ export default function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", feltEdge);
   }, [feltEdge]);
 
+  useEffect(() => {
+    initAnalytics();
+  }, []);
+
+  useEffect(() => {
+    trackPageView(location.pathname);
+  }, [location.pathname]);
+
   return (
     <Routes>
       <Route path="/test/cards" element={<CardTestScreen />} />
+      <Route path="/replay" element={<TurnReplayPage />} />
       <Route path="*" element={<AppMain />} />
     </Routes>
   );
@@ -432,6 +444,7 @@ function AppMain() {
         useGameStore.getState();
       const previousId = (storedRoom === code && storedId) || getSeatForRoom(code)?.playerId;
       setPlayer("", name);
+      trackCta("join-room", "/room");
       send({
         type: "JOIN_ROOM",
         payload: {
@@ -463,6 +476,7 @@ function AppMain() {
       });
       if (!res.ok) throw new Error();
       const data = await res.json();
+      trackCta(options?.asyncMode ? "create-async-room" : "create-live-room", "/");
       handleJoinRoom(data.roomCode, name);
     } catch {
       setError("Failed to create game");

@@ -14,6 +14,12 @@ export function createApiRoutes(roomManager: RoomManager, notices: NoticeService
   const api = new Hono();
   const nonempty = (v: unknown): v is string => typeof v === "string" && !!v.trim();
 
+  api.get("/analytics-config", c => {
+    const key = process.env.POSTHOG_KEY?.trim() || null;
+    c.header("Cache-Control", "public, max-age=300");
+    return c.json({ enabled: Boolean(key), key, site: "deal" });
+  });
+
   api.get("/push/public-key", c => c.json({
     enabled: push.isEnabled(), publicKey: push.getPublicKey(),
   }));

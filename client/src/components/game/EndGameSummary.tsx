@@ -3,7 +3,9 @@
 
 import { motion } from "framer-motion";
 import { Share2 } from "lucide-react";
-import type { ClientPlayer, GameSettings, PropertySet } from "../../types/game";
+import { ReplayActions } from "./TurnReplayPage";
+import { buildTurnReplayPayload, isBetrayalTurn, scoreTurnDrama } from "../../utils/turn-replay";
+import type { ClientGameState, ClientPlayer, GameSettings, PropertySet } from "../../types/game";
 import {
   isSetComplete,
   PropertyColor,
@@ -19,6 +21,7 @@ import { quipForRank, sortPlayersByRank } from "../../utils/endGameQuips";
 
 interface EndGameSummaryProps {
   players: ClientPlayer[];
+  turnHistory?: ClientGameState["turnHistory"];
   winnerId: string | null;
   currentPlayerId: string;
   settings: GameSettings;
@@ -50,14 +53,14 @@ interface EndGameSummaryProps {
 // with a 720deg rotation). Per-piece random delay distributes them
 // across the loop so the screen always has falling confetti in flight
 // rather than all-at-once bursts.
-function ConfettiLayer({ count = 60, seed = 7 }: { count?: number; seed?: number }) {
+function confettiPieces(count: number, seed: number) {
   let s = seed;
   const rnd = () => {
     s = (s * 1103515245 + 12345) & 0x7fffffff;
     return (s % 10000) / 10000;
   };
   const palette = ["#f0c14a", "#d96aa1", "#7adb88", "#6c9bd2", "#e08840", "#f5ead0"];
-  const bits = Array.from({ length: count }, () => {
+  return Array.from({ length: count }, () => {
     // Per-piece duration 4–8s. Random delay across the FULL duration
     // (not 0–4s as before) so spawn times are evenly distributed
     // — including delays past one cycle so some pieces start
@@ -75,6 +78,10 @@ function ConfettiLayer({ count = 60, seed = 7 }: { count?: number; seed?: number
       delay: -rnd() * duration,
     };
   });
+}
+
+function ConfettiLayer({ count = 60, seed = 7 }: { count?: number; seed?: number }) {
+  const bits = confettiPieces(count, seed);
   return (
     <div
       style={{
@@ -856,7 +863,6 @@ function StandingsRow({
 function MobileStandingsCard({
   player,
   rank,
-  isYou: _isYou,
   expanded,
   bankTotal,
   completeSets,
@@ -1010,6 +1016,7 @@ function MobileStandingsCard({
 
 // ─── Main component ──────────────────────────────────────────────
 export function EndGameSummary({
+  turnHistory,
   players,
   winnerId,
   currentPlayerId,
@@ -1020,7 +1027,13 @@ export function EndGameSummary({
   onGoHome,
   onShare,
 }: EndGameSummaryProps) {
-  const { theme } = useGameStore();
+  const { theme, useSocialistTheme } = useGameStore();
+  const best = turnHistory?.reduce<{ index: number; score: number } | undefined>((top, turn, index) => {
+    if (!turn.events.length) return top;
+    const score = scoreTurnDrama(turn.events);
+    return !top || score > top.score ? { index, score } : top;
+  }, undefined);
+  const highlight = best && turnHistory?.[best.index];
   const { t } = useI18n();
   const themeData = getTheme(theme);
   const layout = useLayout();
@@ -1169,7 +1182,7 @@ export function EndGameSummary({
             // Extra bottom padding so the last standings row isn't hidden
             // behind the fixed action bar at the bottom. Compact stacks
             // up to 4 buttons vertically (~240px with gaps + safe area).
-            paddingBottom: isCompact ? 260 : 80,
+            paddingBottom: isCompact ? 346 : 160,
           }}
         >
           <div
@@ -1254,7 +1267,7 @@ export function EndGameSummary({
       </div>
 
       {/* Fixed bottom action bar */}
-      {(onRematch || onGoHome) && (
+      {(onRematch || onGoHome || highlight) && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1273,6 +1286,7 @@ export function EndGameSummary({
               "linear-gradient(180deg, rgba(16,10,8,0) 0%, rgba(16,10,8,0.85) 30%, rgba(16,10,8,0.96) 100%)",
             display: "flex",
             gap: 10,
+            flexWrap: isCompact ? "nowrap" : "wrap",
             flexDirection: isCompact ? "column" : "row",
             justifyContent: isCompact ? "stretch" : "center",
             alignItems: "stretch",
@@ -1302,6 +1316,11 @@ export function EndGameSummary({
               <Share2 className="w-4 h-4" />
               {t.finished.share}
             </SecondaryButton>
+          )}
+          {best && highlight && (
+            <ReplayActions mode="end" turn={best.index + 1}
+              receiptLabel={isBetrayalTurn(highlight.events) ? "Share Betrayal Receipt" : "Share Best Turn"}
+              getPayload={() => buildTurnReplayPayload(best.index + 1, highlight, { players }, useSocialistTheme)} />
           )}
           {onReturnToLobby && (
             <SecondaryButton

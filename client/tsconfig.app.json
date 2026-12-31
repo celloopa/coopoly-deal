@@ -10,6 +10,10 @@
 
     /* Bundler mode */
     "moduleResolution": "bundler",
+    "paths": {
+      "@cello-kit/analytics": ["./vendor/cello-kit/analytics/dist/index.d.ts"],
+      "@cello-kit/contracts": ["./vendor/cello-kit/contracts/index.d.ts"]
+    },
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",

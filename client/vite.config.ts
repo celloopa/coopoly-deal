@@ -10,6 +10,12 @@ const pkg = JSON.parse(
 )
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      '@cello-kit/analytics': resolve(__dirname, 'vendor/cello-kit/analytics/dist/index.js'),
+      '@cello-kit/contracts': resolve(__dirname, 'vendor/cello-kit/contracts/index.js'),
+    },
+  },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
