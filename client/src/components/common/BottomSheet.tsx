@@ -35,6 +35,8 @@ interface BottomSheetProps {
   playSound?: boolean;
   /** When false, hides the X button and disables ESC close. */
   closable?: boolean;
+  /** Optional extra control placed in the header beside the reference toggle. */
+  headerAction?: ReactNode;
 }
 
 export function BottomSheet({
@@ -48,6 +50,7 @@ export function BottomSheet({
   maxWidth = "max-w-lg",
   playSound = false,
   closable = true,
+  headerAction,
 }: BottomSheetProps) {
   const [showReference, setShowReference] = useState(true);
   const wide = reference && showReference;
@@ -118,14 +121,17 @@ export function BottomSheet({
           </>
         )}
       </div>
-      {reference && isModal && (
-        <button type="button" aria-pressed={showReference} onClick={() => setShowReference(!showReference)}
-          aria-label={reference.title} title={reference.title}
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-[var(--surface-hairline-strong)] aria-pressed:bg-[var(--surface-hover)] aria-pressed:text-[var(--accent)]">
-          {showReference ? <PanelLeftClose size={17} aria-hidden /> : <PanelLeftOpen size={17} aria-hidden />}
-        </button>
-      )}
-      {closable && <ModalCloseButton onClick={onClose} />}
+      <div className="flex items-center gap-1.5">
+        {headerAction}
+        {reference && isModal && (
+          <button type="button" aria-pressed={showReference} onClick={() => setShowReference(!showReference)}
+            aria-label={reference.title} title={reference.title}
+            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-[var(--surface-hairline-strong)] aria-pressed:bg-[var(--surface-hover)] aria-pressed:text-[var(--accent)]">
+            {showReference ? <PanelLeftClose size={17} aria-hidden /> : <PanelLeftOpen size={17} aria-hidden />}
+          </button>
+        )}
+        {closable && <ModalCloseButton onClick={onClose} />}
+      </div>
     </div>
   );
 

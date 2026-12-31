@@ -6,7 +6,7 @@ import {
   type TableCue,
   type TensionLevel,
 } from "../../hooks/tableScore";
-import { useSoundManager } from "../../hooks/useSoundManager";
+import { useSoundManager, type SoundEffect } from "../../hooks/useSoundManager";
 import {
   CardType,
   GamePhase,
@@ -311,6 +311,7 @@ export function TableFeedback({
       return before && owned(before).some((id) => received.has(id));
     }
     let cue: TableCue | undefined;
+    let sfx: SoundEffect | undefined;
     let completed = false;
     for (const p of players) {
       const before = previous(p.id);
@@ -402,6 +403,28 @@ export function TableFeedback({
               stolen(event.card, p.id, actor);
             }
           }
+        } else if (event.kind === "play" && event.card === CardType.PassGo) {
+          sfx ??= "passGo";
+          fx.pop(board, "+2");
+        } else if (event.kind === "play" && event.card === CardType.DebtCollector) {
+          sfx ??= "debtCollector";
+          fx.glow(board, "crimson");
+          fx.pop(board, "$5M");
+          for (const name of event.targets ?? []) {
+            const p = named(name);
+            if (p) fx.glow(fx.bank(p.id));
+          }
+        } else if (event.kind === "play" && event.card === CardType.DoubleTheRent) {
+          sfx ??= "doubleRent";
+          fx.glow(board, "amber");
+          fx.pop(board, "2× RENT");
+        } else if (
+          event.kind === "play" &&
+          (event.card === CardType.House || event.card === CardType.Hotel)
+        ) {
+          sfx ??= "build";
+          fx.glow(board, "burst");
+          fx.pop(board, event.card === CardType.Hotel ? "+$4M" : "+$3M");
         } else if (event.kind === "rent") {
           cue = "rent";
           const a = fx.group(actor, event.color);
@@ -435,6 +458,8 @@ export function TableFeedback({
     if (cue) {
       window.dispatchEvent(new CustomEvent(scoreEvent, { detail: cue }));
       play(cue);
+    } else if (sfx) {
+      play(sfx);
     }
   }, [gameState, playerId, haptic, play]);
   return (

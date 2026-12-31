@@ -1,5 +1,6 @@
 import { OpponentTables } from "./layout/OpponentTables";
 import { useRef, useState } from "react";
+import { Eye, Maximize2 } from "lucide-react";
 import type {
   PendingAction,
   ClientPlayer,
@@ -41,6 +42,7 @@ export function ActionPrompt({
   onAccept,
 }: ActionPromptProps) {
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+  const [minimized, setMinimized] = useState(false);
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
   const { t, locale } = useI18n();
   const { haptic } = useHaptics();
@@ -320,12 +322,42 @@ export function ActionPrompt({
     </>
   );
 
+  const actionTitle = getActionTitle();
+
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        onClick={() => setMinimized(false)}
+        className="fixed top-16 left-1/2 z-[110] flex -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-amber-300/70 bg-[#14171c]/95 px-4 py-2 text-sm font-bold text-amber-100 shadow-2xl hover:bg-[#1e232c]"
+      >
+        <span className="size-2 rounded-full bg-amber-300 shadow-[0_0_8px_#fcd34d]" />
+        <span>
+          Return to {actionTitle}
+          {needsPayment ? ` · $${amountDue}M` : ""}
+        </span>
+        <Maximize2 size={14} aria-hidden className="text-amber-200" />
+      </button>
+    );
+  }
+
   return (
     <BottomSheet
       isOpen={true}
       onClose={() => {}}
       closable={false}
-      title={getActionTitle()}
+      title={actionTitle}
+      headerAction={
+        <button
+          type="button"
+          onClick={() => setMinimized(true)}
+          aria-label="Peek table"
+          title="Peek table (game stays paused)"
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-[var(--surface-hairline-strong)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]"
+        >
+          <Eye size={16} aria-hidden />
+        </button>
+      }
       height="h-auto"
       reference={{
         title: t.ui.allOpponents,

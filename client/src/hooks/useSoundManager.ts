@@ -99,6 +99,10 @@ export type SoundEffect =
   | "near"
   | "birthday"
   | "blocked"
+  | "passGo"
+  | "debtCollector"
+  | "doubleRent"
+  | "build"
   | "diceRoll"
   | "rollWin"
   | "rollTie"
@@ -164,6 +168,20 @@ function tableSounds(type: "sine" | "triangle" | "square" | "sawtooth", root: nu
     },
     rollWin: notes([1, 1.25, 1.5], 85, gain),
     rollTie: notes([0.9, 0.95], 110, gain),
+    passGo: {
+      sequence: [
+        { delay: 0, player: tone({ type, freqStart: root * 0.95, freqEnd: root * 1.35, decay: 0.08, gain }) },
+        { delay: 115, player: tone({ type, freqStart: root * 1.1, freqEnd: root * 1.55, decay: 0.09, gain }) },
+      ],
+    },
+    debtCollector: {
+      sequence: [
+        { delay: 0, player: tone({ type, freqStart: root * 0.78, freqEnd: root * 0.56, decay: 0.12, gain }) },
+        { delay: 110, player: tone({ type, freqStart: root * 0.92, freqEnd: root * 0.65, decay: 0.16, gain }) },
+      ],
+    },
+    doubleRent: notes([1, 1.33, 2], 75, gain),
+    build: notes([0.85, 1.06, 1.27], 70, gain),
     near: notes([.5, .5625], 145, gain * .55),
     birthday: notes([1, 1.25, 1.5, 2], 72, gain),
     blocked: tone({ type, freqStart: root * .75, freqEnd: root * .25, decay: Math.min(.18, decay + .06), gain }),

@@ -514,7 +514,7 @@ export function GameTable({
   ].join("|");
 
   const docked = layoutMode === "table" && !!me;
-  const summary = <TurnSummary docked={docked} rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(v => !v)} />;
+  const summary = <TurnSummary game={gameState} docked={docked} rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(v => !v)} />;
 
   // Bottom bar (turn pill + end turn + hand) — shared across both layouts.
   const bottomBar = me ? (
@@ -672,7 +672,7 @@ export function GameTable({
           key={`${pendingAction.sourcePlayerId}:${pendingAction.type}:${pendingAction.amount ?? ""}:${pendingAction.justSayNoChain?.depth ?? 0}`}
           waitingIds={waitingIds}
           onRules={() => openModal("rules")}
-          summary={<TurnSummary inline rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
+          summary={<TurnSummary game={gameState} inline rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
           action={pendingAction}
           playerId={playerId}
           players={orderedPlayers}
