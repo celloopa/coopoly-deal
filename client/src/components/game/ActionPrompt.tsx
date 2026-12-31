@@ -16,6 +16,7 @@ import { useI18n } from "../../i18n";
 import { fmt } from "../../i18n/format";
 
 interface ActionPromptProps {
+  onRules?: () => void;
   summary?: React.ReactNode;
   action: PendingAction;
   playerId: string;
@@ -27,6 +28,7 @@ interface ActionPromptProps {
 }
 
 export function ActionPrompt({
+  onRules,
   summary,
   action,
   playerId,
@@ -317,6 +319,7 @@ export function ActionPrompt({
       playSound={true}
     >
       <p className="text-gray-300 text-sm mb-2">{getActionDescription()}</p>
+      {onRules && <button type="button" onClick={onRules} className="float-right cursor-pointer px-2 py-1 text-sm font-semibold text-amber-200 underline">{t.common.rules}</button>}
       {summary}
       {quirkySaying && (
         <p className="text-yellow-400 text-xs italic mb-4 border-l-2 border-yellow-500/50 pl-2 py-1 bg-yellow-500/10 rounded-r">

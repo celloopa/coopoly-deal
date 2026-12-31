@@ -106,8 +106,7 @@ export function WaitingRoom({
 
       <GameRulesModal
         isOpen={modal === "rules"}
-        maxHandSize={gameState.settings.maxHandSize}
-        allowDuplicateSets={gameState.settings.allowDuplicateSets}
+        settings={gameState.settings}
         onClose={close}
       />
 

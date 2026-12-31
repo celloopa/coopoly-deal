@@ -2,7 +2,7 @@
 // Decorative chrome that sits over the felt surface.
 
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { Settings, Hourglass, Eye } from "lucide-react";
+import { BookOpen, Settings, Hourglass, Eye } from "lucide-react";
 import { useI18n } from "../../../i18n";
 import { GoldStar } from "../../ui/GoldStar";
 
@@ -51,6 +51,7 @@ interface TopBarProps {
   roomCode: string;
   compact?: boolean;
   useSocialistTheme?: boolean;
+  onRules?: () => void;
   onSettings?: () => void;
   onResign?: () => void;
   onLeave?: () => void;
@@ -66,6 +67,7 @@ export function TopBar({
   roomCode,
   compact = false,
   useSocialistTheme = false,
+  onRules,
   onSettings,
   onResign,
   onLeave,
@@ -183,6 +185,9 @@ export function TopBar({
             {t.game.dev}
           </button>
         )}
+        {onRules && <IconButton title={t.common.gameRules} onClick={onRules}>
+          <BookOpen size={16} />
+        </IconButton>}
         {summary}
         <IconButton title={t.game.settings} onClick={onSettings}>
           <Settings size={14} />

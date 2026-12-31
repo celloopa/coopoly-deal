@@ -5,9 +5,12 @@
 // section labels, and a PrimaryButton-style footer.
 
 
+import { useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ModalCloseButton } from "./ModalCloseButton";
 import {
+  DEFAULT_SETTINGS,
+  type GameSettings,
   PropertyColor,
   PROPERTY_COLOR_HEX,
   RENT_VALUES,
@@ -26,9 +29,7 @@ import { GoldStar } from "../ui/GoldStar";
 
 interface GameRulesModalProps {
   isOpen: boolean;
-  maxHandSize?: number;
-  allowDuplicateSets?: boolean;
-  useSocialistTheme?: boolean;
+  settings?: GameSettings;
   onClose: () => void;
 }
 
@@ -224,10 +225,11 @@ const RENT_ROW_COLORS = [
 
 export function GameRulesModal({
   isOpen,
-  maxHandSize = 7,
-  allowDuplicateSets = true,
+  settings = DEFAULT_SETTINGS,
   onClose,
 }: GameRulesModalProps) {
+  const body = useRef<HTMLDivElement>(null);
+  const { maxHandSize, allowDuplicateSets, setsToWin, movesPerTurn, drawCardsPerTurn } = settings;
   const { t } = useI18n();
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
   const setUseSocialistTheme = useGameStore((s) => s.setUseSocialistTheme);
@@ -258,7 +260,7 @@ export function GameRulesModal({
     hotel: getCardTypeLabel(t, CardType.Hotel, soc),
     railroad: getPropertyColorLabel(t, PropertyColor.Railroad, soc),
     utility: getPropertyColorLabel(t, PropertyColor.Utility, soc),
-    n: 3,
+    n: setsToWin,
     max: maxHandSize === 999 ? t.rulesBody.unlimitedCards : maxHandSize,
     diffColors: allowDuplicateSets ? "" : t.rulesBody.ofDifferentColors,
   };
@@ -269,7 +271,7 @@ export function GameRulesModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[220] flex items-center justify-center p-4">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -283,6 +285,7 @@ export function GameRulesModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 16 }}
           transition={{ duration: 0.22, ease: [0.22, 0.9, 0.32, 1] }}
+          role="dialog" aria-modal="true" aria-label={t.common.gameRules}
           className="relative w-full max-w-2xl game-rules-modal flex flex-col"
           style={{
             maxHeight: "85vh",
@@ -365,8 +368,25 @@ export function GameRulesModal({
             <ModalCloseButton onClick={onClose} ariaLabel={t.rules.close} />
           </div>
 
+          <nav aria-label={t.common.gameRules} className="flex shrink-0 gap-2 overflow-x-auto border-b border-white/10 px-4 py-2">
+            {[
+              ["overview", t.rules.overview],
+              ["rent", t.actions.rent],
+              ["actions", soc ? t.rules.keyDirectiveCards : t.rules.keyActionCards],
+              ["payment", t.rules.paymentRules],
+              ["wild", t.rules.propertyWildcards],
+              ["turn", t.rules.turnStructure],
+            ].map(([target, label]) => (
+              <button type="button" key={target}
+                onClick={() => body.current?.querySelector(`[data-topic="${target}"]`)?.scrollIntoView({block:"start"})}
+                className="shrink-0 cursor-pointer rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-white/20"
+              >{label}</button>
+            ))}
+          </nav>
           {/* Content */}
           <div
+            ref={body}
+            className="overscroll-contain scroll-pt-4"
             style={{
               flex: 1,
               overflowY: "auto",
@@ -381,8 +401,25 @@ export function GameRulesModal({
             }}
           >
             {/* Overview */}
-            <section>
+            <section data-topic="overview">
               <SectionHeading>{t.rules.overview}</SectionHeading>
+              <div className="mb-3 grid grid-cols-2 gap-2 text-xs">
+                {[
+                  [t.gameSettings.setsToWin, setsToWin],
+                  [t.gameSettings.movesPerTurn, movesPerTurn],
+                  [t.gameSettings.turnTimer, settings.turnTimer ? settings.turnTimer + "s" : "∞"],
+                  [t.gameSettings.maxHandSize, maxHandSize === 999 ? "∞" : maxHandSize],
+                  [t.gameSettings.wildcardFlipCountsAsMove, settings.wildcardFlipCountsAsMove ? "✓" : "✕"],
+                  [t.gameSettings.requireHouseBeforeHotel, settings.requireHouseBeforeHotel ? "✓" : "✕"],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-2 rounded-lg bg-white/5 px-3 py-2">
+                    {label}<b className="text-base text-amber-200">{value}</b>
+                  </div>
+                ))}
+              </div>
+              {settings.turnTimer > 0 && t.rulesBody.timerGuide && (
+                <p className="mb-3 text-amber-100">{t.rulesBody.timerGuide}</p>
+              )}
               <p style={{ margin: 0 }}>
                 <RichText
                   text={soc ? t.socialist.overview : t.rulesBody.overview}
@@ -429,14 +466,14 @@ export function GameRulesModal({
             </section>
 
             {/* Turn Structure */}
-            <section>
+            <section data-topic="turn">
               <SectionHeading>{t.rules.turnStructure}</SectionHeading>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <SubCard title={t.rules.drawPhase}>
-                  <RichText text={t.rulesBody.drawPhase} vars={{ ...vars, n: 2 }} emphasis={hi} />
+                  <RichText text={t.rulesBody.drawPhase} vars={{ ...vars, n: drawCardsPerTurn }} emphasis={hi} />
                 </SubCard>
                 <SubCard title={t.rules.playPhase}>
-                  <RichText text={t.rulesBody.playPhase} vars={vars} emphasis={hi} />
+                  <RichText text={t.rulesBody.playPhase} vars={{ ...vars, n: movesPerTurn }} emphasis={hi} />
                 </SubCard>
                 <SubCard title={t.rules.discardPhase}>
                   <RichText text={t.rulesBody.discardPhase} vars={vars} emphasis={hi} />
@@ -454,10 +491,11 @@ export function GameRulesModal({
             </section>
 
             {/* Property Sets table */}
-            <section>
+            <section data-topic="rent">
               <SectionHeading>
                 {useSocialistTheme ? t.socialist.stateAssetSets : t.rules.propertySets}
               </SectionHeading>
+              {t.rulesBody.rentGuide && <p className="mb-3">{fmt(t.rulesBody.rentGuide, vars)}</p>}
               <div
                 style={{
                   background: "rgba(0,0,0,0.22)",
@@ -534,7 +572,7 @@ export function GameRulesModal({
             </section>
 
             {/* Action cards */}
-            <section>
+            <section data-topic="actions">
               <SectionHeading>
                 {useSocialistTheme
                   ? t.rules.keyDirectiveCards
@@ -571,7 +609,7 @@ export function GameRulesModal({
             </section>
 
             {/* Payment Rules */}
-            <section>
+            <section data-topic="payment">
               <SectionHeading>{t.rules.paymentRules}</SectionHeading>
               <ul
                 style={{
@@ -608,7 +646,7 @@ export function GameRulesModal({
             </section>
 
             {/* Wildcards */}
-            <section>
+            <section data-topic="wild">
               <SectionHeading>
                 {useSocialistTheme ? t.socialist.generalAssetWildcards : t.rules.propertyWildcards}
               </SectionHeading>

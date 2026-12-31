@@ -1,3 +1,4 @@
+import { GameRulesModal } from "../common/GameRulesModal";
 import { turnOrder } from "./layout/turnOrder";
 import { OpeningRoll } from "./OpeningRoll";
 import { TurnSummary } from "./TurnSummary";
@@ -553,6 +554,7 @@ export function GameTable({
         roomCode={gameState.id}
         compact={layoutMode === "compact"}
         useSocialistTheme={!!useSocialistTheme}
+        onRules={() => openModal("rules")}
         onSettings={() => openModal("settings")}
         onResign={onResign}
         onLeave={onGoHome}
@@ -655,6 +657,7 @@ export function GameTable({
       {/* Pending action prompt */}
       {pendingAction && me && (
         <ActionPrompt
+          onRules={() => openModal("rules")}
           summary={<TurnSummary inline rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
           action={pendingAction}
           playerId={playerId}
@@ -697,6 +700,7 @@ export function GameTable({
         )}
 
       {/* Settings Panel */}
+      <GameRulesModal isOpen={modal === "rules"} settings={gameState.settings} onClose={closeModal} />
       <CreditsModal isOpen={modal === "credits"} onClose={closeModal} />
 
       <SettingsPanel

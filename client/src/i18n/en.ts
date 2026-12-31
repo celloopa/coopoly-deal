@@ -394,7 +394,7 @@ export const en: Translations = {
     setupShuffle: "Shuffle the full 106-card deck.",
     setupDeal: "Deal <b>5 cards</b> face-down to each {player}.",
     setupDrawPile: "Place the remaining cards face-down in the center as the draw pile.",
-    setupFirstPlayer: "The first {player} is chosen randomly. Play proceeds clockwise.",
+    setupFirstPlayer: "Everyone rolls a die. Highest roll starts, and only tied leaders roll again. Follow the turn order at the top of the table.",
     drawPhase:
       "Draw <b>{n} cards</b> from the draw pile. If you have <b>0 cards</b> in hand at the start of your turn, draw <b>5 cards</b> instead.",
     playPhase:
@@ -408,6 +408,10 @@ export const en: Translations = {
     winningSetsOnTable: "{Property} sets must be on the table — cards in your hand do not count.",
     tableColor: "Color",
     tableSet: "Set",
+    rentGuide:
+      "Pick a color you have in play. A two-color {rent} card charges every opponent for one matching color. A wild {rent} card charges one opponent for any color you own. Find your color below and use the column for the number of cards in that set.",
+    timerGuide:
+      "Your clock pauses while others respond. After the last response, a chime and a two-second countdown signal that your clock is about to restart. Opening this guide does not pause play.",
     houseHotelNote:
       "{house} adds +3M, {hotel} adds +4M to complete sets (not available for {railroad} / {utility}).",
     cardPassGo: "Draw 2 cards from the deck.",
@@ -418,7 +422,7 @@ export const en: Translations = {
     cardDebtCollector: "Charge one {player} 5M.",
     cardBirthday: "All other {players} pay you 2M.",
     cardJustSayNo: "Cancel any {action} card played against you. Can be chained!",
-    cardDoubleRent: "Play with a {rent} card to double it. Can stack 2 cards for 4× {rent}!",
+    cardDoubleRent: "Play with a {rent} card to double it. Each doubler uses a move. Two doublers make 4× {rent}.",
     payPayerDecides: "The <b>paying {player}</b> decides which cards to use for payment.",
     payOnTableOnly: "You can only pay with cards <b>on the table</b>, not from your hand.",
     payMoneyToBank: "<b>{money} / {action} cards</b> go to the recipient's {bank}.",

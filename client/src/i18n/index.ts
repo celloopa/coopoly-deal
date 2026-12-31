@@ -419,6 +419,8 @@ export interface Translations {
     winningSetsOnTable: string;
     tableColor: string;
     tableSet: string;
+    rentGuide?: string;
+    timerGuide?: string;
     houseHotelNote: string;
     cardPassGo: string;
     cardSlyDeal: string;
