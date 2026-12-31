@@ -12,7 +12,7 @@ import { BankGroup } from "./BankGroup";
 import { CardBack } from "../../cards/GameCard";
 import type { Card, PropertySet, PropertyColor } from "../../../types/game";
 import type { TouchDropSpec } from "../../../utils/drop-zone";
-import { useTableScale } from "../../../hooks/useLayout";
+import { useTableScale, useViewportPosture } from "../../../hooks/useLayout";
 import { useI18n } from "../../../i18n";
 
 // ────────────────────────────────────────────────────────────────────
@@ -27,6 +27,10 @@ export function BankStack({ cards, isYou = true, compact = false, useSocialistTh
   const { t } = useI18n();
   const tableScale = useTableScale();
   const scale = compact ? 1 : tableScale;
+  const { short } = useViewportPosture();
+  const enlarged = isYou && !compact && !short;
+  const width = enlarged ? Math.round(74 + (scale - 1) * 56) : compact ? 56 : Math.round(66 * scale);
+  const height = enlarged ? Math.round(110 + (scale - 1) * 84) : compact ? 82 : Math.round(98 * scale);
   // Deposited actions are worth their cash value and cannot be played again.
   const total = cards.reduce((sum, card) => sum + card.value, 0);
   const bank = useSocialistTheme ? t.socialist.bank : t.common.bank;
@@ -34,10 +38,10 @@ export function BankStack({ cards, isYou = true, compact = false, useSocialistTh
   return (
     <div
       className="pt-3"
-      style={{ width: compact ? 56 : Math.round(66 * scale) }}
+      style={{ width }}
     >
       <BankGroup owner={isYou ? t.common.you : bank} cards={cards}>
-        <span className="group relative isolate block w-full" style={{ height: compact ? 82 : Math.round(98 * scale) }}>
+        <span className="group relative isolate block w-full" style={{ height }}>
           {edges.map((card, i) => (
             <span
               key={card.id}

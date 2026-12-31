@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { ArrowDownToLine, PictureInPicture2, ChevronDown, ChevronUp, GripHorizontal } from "lucide-react";
+import { ChevronDown, ChevronUp, GripHorizontal } from "lucide-react";
 import { useTableScale } from "../../hooks/useLayout";
 
 type Point = { x: number; y: number };
@@ -68,6 +68,26 @@ interface HandDockAnchorProps {
 }
 
 export function HandDockAnchor({ floatingHand, trayHovered, onToggleFloatingHand }: HandDockAnchorProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // The portal stays mounted through pointer capture, even as the fan moves.
+  useLayoutEffect(() => {
+    const landing = document.querySelector("[data-platter] [data-hand-landing]");
+    const button = buttonRef.current;
+    if (!landing || !button) return;
+    const align = () => {
+      const rect = landing.getBoundingClientRect();
+      button.style.left = (rect.left + rect.width / 2) + "px";
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(landing);
+    window.addEventListener("resize", align);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", align);
+    };
+  }, [floatingHand]);
+
   const [podDrag, setPodDrag] = useState<HandDragDetail>({ dragging: false, overDock: false });
   const anchorDrag = useRef<{
     id: number;
@@ -87,6 +107,7 @@ export function HandDockAnchor({ floatingHand, trayHovered, onToggleFloatingHand
   // Keep capture across mode changes and stay above the portaled z-40 pod.
   return createPortal(
     <button
+      ref={buttonRef}
       type="button"
       title={floatingHand ? "Click or drag hand here to dock" : "Drag out or click to float hand"}
       aria-label={floatingHand ? "Dock hand" : "Pop out hand"}
@@ -138,7 +159,7 @@ export function HandDockAnchor({ floatingHand, trayHovered, onToggleFloatingHand
           moveHandFromAnchor(event.clientX, event.clientY, true);
         }
       }}
-      className={`fixed bottom-1.5 left-1/2 z-[41] -translate-x-1/2 grid size-8 cursor-grab touch-none place-items-center rounded-full border shadow-md transition-all duration-150 active:cursor-grabbing ${
+      className={`fixed bottom-0.5 z-[41] -translate-x-1/2 grid size-8 cursor-grab touch-none place-items-center rounded-full border shadow-md transition-[opacity,background-color,box-shadow,scale] duration-150 active:cursor-grabbing ${
         podDrag.overDock
           ? "scale-115 opacity-100 border-amber-100 bg-amber-300 text-amber-950 ring-4 ring-amber-300/40 shadow-[0_0_22px_#fbbf24]"
           : podDrag.dragging
@@ -146,11 +167,11 @@ export function HandDockAnchor({ floatingHand, trayHovered, onToggleFloatingHand
             : `${trayHovered ? "opacity-100" : "opacity-30"} hover:opacity-100 focus-visible:opacity-100 border-white/30 bg-[#14171c]/95 ${floatingHand ? "text-amber-200" : "text-white"}`
       }`}
     >
-      {floatingHand || podDrag.dragging ? (
-        <ArrowDownToLine size={15} aria-hidden />
-      ) : (
-        <PictureInPicture2 size={15} aria-hidden />
-      )}
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M5 5 2 6a1 1 0 0 0-.6 1.3l2.5 7a1 1 0 0 0 1.3.6L7 14.2M13 5l3 1a1 1 0 0 1 .6 1.3l-2.5 7a1 1 0 0 1-1.3.6L11 14.2" />
+        <rect x="5.8" y="2" width="6.4" height="11" rx="1.2" />
+        {floatingHand && <path d="M6 16.5h6" />}
+      </svg>
     </button>,
     document.body,
   );

@@ -268,7 +268,7 @@ export function HoverFanHand({
   const [railW, setRailW] = useState(700);
 
   // CardHand supplies pre-rendered faces. Size only the in-tray copies.
-  const cardWidth = Math.round(Math.min(short ? 68 : 80, sourceWidth) * tableScale);
+  const cardWidth = short ? 68 : Math.round(92 + (tableScale - 1) * 68);
   const faceScale = cardWidth / sourceWidth;
   const fanHeight = Math.round(sourceHeight * faceScale) + Math.round(14 * tableScale);
 

@@ -103,7 +103,7 @@ export function GameTableDesktop({
   const { short } = useViewportPosture();
   const [trayHovered, setTrayHovered] = useState(false);
   const tight = short && tableScale === 1;
-  const bottom = me ? (tight ? 136 : Math.round(148 * tableScale)) : 80;
+  const bottom = me ? (tight ? 136 : Math.round(170 + (tableScale - 1) * 116)) : 80;
   const pileWidth = tight ? 29 : Math.round(34 * tableScale);
   const pileHeight = tight ? 44 : Math.round(51 * tableScale);
   useEffect(() => {
@@ -178,7 +178,7 @@ export function GameTableDesktop({
           <div
             data-platter
             data-deal-player={me.id}
-            className="relative deal-dashboard"
+            className="relative z-[12] deal-dashboard"
             style={{ height: bottom }}
             onPointerEnter={() => setTrayHovered(true)}
             onPointerLeave={() => setTrayHovered(false)}
@@ -303,7 +303,7 @@ function YourTableGrid({
           display: "flex",
           alignItems: "center",
           padding: "0 2px",
-          height: tight ? 115 : Math.round(138 * tableScale),
+          height: tight ? 115 : Math.round(158 + (tableScale - 1) * 112),
         }}
         className="scrollbar-hide"
       >

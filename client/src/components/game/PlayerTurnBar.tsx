@@ -84,17 +84,26 @@ export function PlayerTurnBar({
 
   // HoverFanHand fills its rail with absolutely positioned cards. Give the
   // flex item a preferred width so the grid can measure the uncompressed fan.
-  const cardWidth = Math.round((short ? 68 : 80) * railScale);
+  const cardWidth = short ? 68 : Math.round(92 + (railScale - 1) * 68);
   const intervals = Math.max(0, (me.hand?.length ?? 0) - 1);
   const fanWidth = Math.ceil(cardWidth * (1 + Math.min(0.6 * intervals, 3.24)) + 14 * railScale);
+
+  const dockedLift = hideRedundantChrome && !isHandFloating
+    ? (short ? 14 : Math.round(24 * railScale))
+    : 0;
 
   const hand = (
     <div
       ref={cardHandRef}
-      style={hideRedundantChrome && !isHandFloating ? { width: fanWidth + 8 } : undefined}
+      data-hand-landing={hideRedundantChrome && !isHandFloating ? "" : undefined}
+      style={
+        hideRedundantChrome && !isHandFloating
+          ? { width: fanWidth + 8, top: -dockedLift }
+          : undefined
+      }
       className={
         hideRedundantChrome
-          ? "relative min-w-0 overflow-visible"
+          ? "relative z-10 min-w-0 overflow-visible"
           : "border-t border-white/10 overflow-y-auto max-h-[40vh]"
       }
     >
@@ -121,7 +130,7 @@ export function PlayerTurnBar({
 
   return (
     <div
-      style={hideRedundantChrome ? { height: short ? 115 : Math.round(138 * railScale) } : undefined}
+      style={hideRedundantChrome ? { height: short ? 115 : Math.round(158 + (railScale - 1) * 112) } : undefined}
       className={hideRedundantChrome ? "relative flex overflow-visible flex-row-reverse items-center" : "z-10 deal-surface-tray flex flex-col shrink-0 relative"}>
       {/* Player indicators */}
       {!hideRedundantChrome && (
@@ -179,7 +188,7 @@ export function PlayerTurnBar({
       {/* Combined turn info bar with deck/discard */}
       <div
         style={hideRedundantChrome ? {
-          height: short ? 114 : Math.round(136 * railScale),
+          height: short ? 114 : Math.round(156 + (railScale - 1) * 112),
           width: Math.round(122 * railScale),
           marginLeft: isHandFloating ? 0 : 6,
           padding: short ? "4px 8px" : railScale > 1 ? `${6 * railScale}px ${8 * railScale}px` : undefined,
@@ -295,7 +304,10 @@ export function PlayerTurnBar({
         )}
       </div>
 
-      {/* My hand */}
+      {/* Keep a landing spot beside the controls when the fan leaves the tray. */}
+      {hideRedundantChrome && isHandFloating && (
+        <div data-hand-landing aria-hidden className="w-11 shrink-0" />
+      )}
       {isHandFloating ? (
         <FloatingHandPod
           count={me.hand?.length ?? 0}

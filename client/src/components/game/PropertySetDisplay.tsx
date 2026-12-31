@@ -1,6 +1,6 @@
 import { useRef, useCallback, useState, type CSSProperties } from "react";
 import { Building2, Check, Hotel, House, Sparkles } from "lucide-react";
-import { useTableScale } from "../../hooks/useLayout";
+import { useTableScale, useViewportPosture } from "../../hooks/useLayout";
 import { useI18n } from "../../i18n";
 import { CardPreview } from "./layout/BankGroup";
 import {
@@ -68,7 +68,8 @@ export function PropertySetDisplay({
 
   const { t } = useI18n();
   const tableScale = useTableScale();
-  const scale = isYou && !compact ? tableScale : 1;
+  const { short } = useViewportPosture();
+  const scale = isYou && !compact ? 1 + (tableScale - 1) * 0.7 : 1;
   const scaled = (px: number) => Math.round(px * scale);
   const complete = isSetComplete(set);
   const loose = !complete;
@@ -81,8 +82,8 @@ export function PropertySetDisplay({
   const tallPlayerStack = isYou && loose && allCards.length >= 3;
   const cardW = isYou
     ? tallPlayerStack
-      ? compact ? 52 : scaled(56)
-      : compact ? 58 : scaled(64)
+      ? compact ? 52 : short ? 56 : scaled(64)
+      : compact ? 58 : short ? 64 : Math.round(74 + (tableScale - 1) * 56)
     : loose ? Math.min(90, Math.max(76, cardWidth)) : cardWidth;
   // Two title lines plus vertical padding and the banner border.
   const overlap = compact
@@ -92,8 +93,8 @@ export function PropertySetDisplay({
   // Leave 18px for the badge; tall 3+ stacks switch buried titles to 1 line so every name fits cleanly.
   const stackStep = isYou
     ? tallPlayerStack
-      ? compact ? 17 : scaled(18)
-      : compact ? 19 : scaled(20)
+      ? compact ? 17 : short ? 18 : scaled(21)
+      : compact ? 19 : short ? 20 : scaled(23)
     : compact ? 26 : 29;
   const rent = calculateRent(set);
   const needed = SET_SIZE[set.color] ?? 3;
