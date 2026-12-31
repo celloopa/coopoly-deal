@@ -417,7 +417,7 @@ function AppMain() {
   // Clear toast after delay
   useEffect(() => {
     if (toast) {
-      const t = setTimeout(() => setToast(null), 3000);
+      const t = setTimeout(() => setToast(null), 4200);
       return () => clearTimeout(t);
     }
   }, [toast, setToast]);
@@ -632,41 +632,45 @@ function AppMain() {
       <AnimatePresence>
         {toast && (
           <motion.div
-            initial={{ opacity: 0, y: -16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: -16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -16, scale: 0.96 }}
             transition={{ duration: 0.18, ease: [0.22, 0.9, 0.32, 1] }}
-            className="fixed left-1/2 -translate-x-1/2 z-[100] pointer-events-none"
+            className="fixed left-1/2 -translate-x-1/2 z-[100] pointer-events-none max-w-[min(92vw,460px)]"
             style={{
               // Fixed, so it sits against the viewport rather than the padded
               // root — it has to clear the banner on its own.
               top: "calc(70px + var(--notice-height, 0px))",
-              padding: "8px 14px",
-              borderRadius: 999,
+              padding: "10px 16px",
+              borderRadius: 14,
               background:
-                "linear-gradient(180deg, rgba(28,22,20,0.92) 0%, rgba(16,10,8,0.96) 100%)",
-              border: "1px solid rgba(245,234,208,0.12)",
-              color: "#f5ead0",
+                "linear-gradient(180deg, rgba(42,30,14,0.96) 0%, rgba(24,16,8,0.98) 100%)",
+              border: "1.5px solid rgba(245,198,76,0.58)",
+              color: "#fff4d6",
               fontFamily: "var(--font-ui)",
-              fontSize: 12,
-              fontWeight: 600,
+              fontSize: 13,
+              lineHeight: 1.35,
+              fontWeight: 700,
               boxShadow:
-                "0 6px 16px -4px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04)",
+                "0 10px 28px -4px rgba(0,0,0,0.65), 0 0 0 1px rgba(245,198,76,0.16), inset 0 1px 0 rgba(255,236,184,0.14)",
               display: "flex",
               alignItems: "center",
-              gap: 8,
+              gap: 10,
             }}
           >
             <span
               style={{
-                width: 6,
-                height: 6,
+                width: 8,
+                height: 8,
+                flexShrink: 0,
                 borderRadius: 999,
                 background: "var(--accent, #f0c14a)",
-                boxShadow: "0 0 6px var(--accent, #f0c14a)",
+                boxShadow: "0 0 10px var(--accent, #f0c14a)",
               }}
             />
-            {toast}
+            <span>{toast}</span>
           </motion.div>
         )}
       </AnimatePresence>

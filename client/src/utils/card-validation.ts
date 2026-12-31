@@ -144,9 +144,27 @@ export function canPlayHouse(
   );
 
   if (!hasCompleteSet) {
+    const hasUtility = player.properties.some(
+      (set) => isSetComplete(set) && set.color === "utility",
+    );
+    const hasRailroad = player.properties.some(
+      (set) => isSetComplete(set) && set.color === "railroad",
+    );
+    if (hasUtility || hasRailroad) {
+      const blocked =
+        hasUtility && hasRailroad
+          ? "Railroads or Utilities"
+          : hasUtility
+            ? "Utilities"
+            : "Railroads";
+      return {
+        valid: false,
+        reason: `Can't place a House on ${blocked} — needs a complete color set`,
+      };
+    }
     return {
       valid: false,
-      reason: "You need a complete set without a house (not Railroad/Utility)",
+      reason: "You need a complete color set without a house (not Railroad/Utility)",
     };
   }
 
@@ -174,11 +192,35 @@ export function canPlayHotel(
   );
 
   if (!hasEligibleSet) {
+    const hasUtility = player.properties.some(
+      (set) => isSetComplete(set) && set.color === "utility",
+    );
+    const hasRailroad = player.properties.some(
+      (set) => isSetComplete(set) && set.color === "railroad",
+    );
+    const hasCompleteColorSet = player.properties.some(
+      (set) =>
+        isSetComplete(set) &&
+        set.color !== "railroad" &&
+        set.color !== "utility",
+    );
+    if (!hasCompleteColorSet && (hasUtility || hasRailroad)) {
+      const blocked =
+        hasUtility && hasRailroad
+          ? "Railroads or Utilities"
+          : hasUtility
+            ? "Utilities"
+            : "Railroads";
+      return {
+        valid: false,
+        reason: `Can't place a Hotel on ${blocked} — needs a complete color set`,
+      };
+    }
     return {
       valid: false,
       reason: requireHouse
-        ? "You need a complete set with a house but no hotel"
-        : "You need a complete set without a hotel (not Railroad/Utility)",
+        ? "You need a complete color set with a house before adding a hotel"
+        : "You need a complete color set without a hotel (not Railroad/Utility)",
     };
   }
 

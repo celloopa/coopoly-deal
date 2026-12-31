@@ -454,11 +454,64 @@ export function GameTable({
   // so the hook count is stable across renders (Rules of Hooks).
   const handleDropToProperty = useCallback(
     (card: Card, color: PropertyColor) => {
+      if (card.type === CardType.House || card.type === CardType.Hotel) {
+        const isHouse = card.type === CardType.House;
+        const label = isHouse ? "House" : "Hotel";
+        if (
+          color === PropertyColorEnum.Railroad ||
+          color === PropertyColorEnum.Utility
+        ) {
+          const targetName =
+            color === PropertyColorEnum.Utility ? "Utilities" : "Railroads";
+          setToast(
+            `Can't place a ${label} on ${targetName} — only complete color sets`,
+          );
+          setShakingCardId(card.id);
+          play("error");
+          setTimeout(() => setShakingCardId(null), 300);
+          return;
+        }
+        const matchingSets = (me?.properties ?? []).filter(
+          (s) => s.color === color && isSetComplete(s),
+        );
+        if (matchingSets.length === 0) {
+          setToast(`Complete this set first before adding a ${label}`);
+          setShakingCardId(card.id);
+          play("error");
+          setTimeout(() => setShakingCardId(null), 300);
+          return;
+        }
+        const eligible = isHouse
+          ? matchingSets.some((s) => !s.house)
+          : matchingSets.some(
+              (s) =>
+                (!gameState.settings.requireHouseBeforeHotel || s.house) &&
+                !s.hotel,
+            );
+        if (!eligible) {
+          setToast(
+            isHouse
+              ? "This set already has a House"
+              : gameState.settings.requireHouseBeforeHotel &&
+                  matchingSets.every((s) => !s.house)
+                ? "Add a House to this set before placing a Hotel"
+                : "This set already has a Hotel",
+          );
+          setShakingCardId(card.id);
+          play("error");
+          setTimeout(() => setShakingCardId(null), 300);
+          return;
+        }
+        handlePlayAction({
+          action: isHouse ? "house" : "hotel",
+          cardId: card.id,
+          setColor: color,
+        });
+        return;
+      }
       if (
         card.type !== CardType.Property &&
-        card.type !== CardType.PropertyWildcard &&
-        card.type !== CardType.House &&
-        card.type !== CardType.Hotel
+        card.type !== CardType.PropertyWildcard
       ) {
         setToast(
           fmt(t.cardActions.onlyPropertyCards, {
@@ -471,7 +524,16 @@ export function GameTable({
       }
       onPlayToProperty(card.id, color);
     },
-    [onPlayToProperty, setToast, t, useSocialistTheme],
+    [
+      gameState.settings.requireHouseBeforeHotel,
+      handlePlayAction,
+      me?.properties,
+      onPlayToProperty,
+      play,
+      setToast,
+      t,
+      useSocialistTheme,
+    ],
   );
 
   const handleCreateNewSet = (card: Card) => {
