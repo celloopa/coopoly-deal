@@ -1,4 +1,5 @@
 import { BankGroup } from "./BankGroup";
+import { BankStack } from "./TableObjects";
 import { ResponseBadge } from "./TableIndicators";
 import { CardGroup } from "./CardGroup";
 import { motion, useReducedMotion } from "framer-motion";
@@ -169,6 +170,17 @@ export function OpponentTables({
               (wide && players.length <= 4 && completeSets.length <= 2)),
         );
         const isCollapsed = collapsed.includes(p.id);
+        // Show the opponent's bank as a full card stack when there's room
+        // (up to 4-player games = <=3 opponents, and board isn't crowded with sets).
+        // Consolidate to the header pill for 5+ player games, collapsed lanes, or full boards.
+        const showBankCard = Boolean(
+          lanes &&
+            !isCollapsed &&
+            players.length <= 3 &&
+            (players.length <= 2
+              ? totalSets <= (wide ? 6 : 5)
+              : totalSets <= (wide ? 4 : 3)),
+        );
         const laneWidth = lanes
           ? opponentLaneWidth(
               partialSets,
@@ -275,17 +287,19 @@ export function OpponentTables({
                   ) : setLabel}
                 </span>
               )}
-              <span
-                data-deal-bank
-                className={
-                  compact
-                    ? "shrink-0 whitespace-nowrap [&_.lucide-landmark]:size-3 [&_span[aria-label]]:px-1 [&_span[aria-label]]:text-xs"
-                    : wide ? "shrink-0 whitespace-nowrap [&_.text-sm]:text-base [&_.text-sm]:px-2"
-                    : lanes ? "shrink-0 whitespace-nowrap" : undefined
-                }
-              >
-                <BankGroup owner={p.name} cards={p.bank} />
-              </span>
+              {!showBankCard && (
+                <span
+                  data-deal-bank
+                  className={
+                    compact
+                      ? "shrink-0 whitespace-nowrap [&_.lucide-landmark]:size-3 [&_span[aria-label]]:px-1 [&_span[aria-label]]:text-xs"
+                      : wide ? "shrink-0 whitespace-nowrap [&_.text-sm]:text-base [&_.text-sm]:px-2"
+                      : lanes ? "shrink-0 whitespace-nowrap" : undefined
+                  }
+                >
+                  <BankGroup owner={p.name} cards={p.bank} />
+                </span>
+              )}
             </div>
             {!isCollapsed && (
               <div
@@ -300,7 +314,13 @@ export function OpponentTables({
                 {(lanes
                   ? [partialSets, completeSets]
                   : [[...partialSets, ...[...completeSets].sort((a, b) => a.cards.length - b.cards.length)]]
-                ).map((sets, index) => (
+                ).map((sets, index) => {
+                  const bankHere =
+                    showBankCard &&
+                    (index === 0
+                      ? partialSets.length > 0 || completeSets.length === 0
+                      : partialSets.length === 0 && completeSets.length > 0);
+                  return (
                   <div
                     key={index}
                     className={
@@ -313,6 +333,18 @@ export function OpponentTables({
                         : "contents"
                     }
                   >
+                    {bankHere && (
+                      <div className="shrink-0 rounded-lg border border-transparent p-1.5 pt-5">
+                        <BankStack
+                          cards={p.bank}
+                          owner={p.name}
+                          isYou={false}
+                          useSocialistTheme={soc}
+                          cardWidth={cardWidth}
+                          cardHeight={Math.round((cardWidth ?? 96) * 1.5)}
+                        />
+                      </div>
+                    )}
                     {sets.map((set) => {
                       const isComplete = isSetComplete(set);
                       const nearComplete = !isComplete && oneAway(set);
@@ -384,8 +416,9 @@ export function OpponentTables({
                       );
                     })}
                   </div>
-                ))}
-                {!p.properties.length && !p.bank.length && (
+                  );
+                })}
+                {!p.properties.length && !p.bank.length && !showBankCard && (
                   <span className="text-xs text-(--ink-muted)">
                     {t.game.noProperties}
                   </span>

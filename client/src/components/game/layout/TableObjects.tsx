@@ -18,29 +18,43 @@ import { useI18n } from "../../../i18n";
 // ────────────────────────────────────────────────────────────────────
 interface BankStackProps {
   cards: Card[];
+  owner?: string;
   isYou?: boolean;
   compact?: boolean;
   useSocialistTheme?: boolean;
+  cardWidth?: number;
+  cardHeight?: number;
 }
 
-export function BankStack({ cards, isYou = true, compact = false, useSocialistTheme = false }: BankStackProps) {
+export function BankStack({
+  cards,
+  owner,
+  isYou = true,
+  compact = false,
+  useSocialistTheme = false,
+  cardWidth,
+  cardHeight,
+}: BankStackProps) {
   const { t } = useI18n();
   const tableScale = useTableScale();
   const scale = compact ? 1 : tableScale;
   const { short } = useViewportPosture();
   const enlarged = isYou && !compact && !short;
-  const width = enlarged ? Math.round(74 + (scale - 1) * 56) : compact ? 56 : Math.round(66 * scale);
-  const height = enlarged ? Math.round(110 + (scale - 1) * 84) : compact ? 82 : Math.round(98 * scale);
+  const width = cardWidth ?? (enlarged ? Math.round(74 + (scale - 1) * 56) : compact ? 56 : Math.round(66 * scale));
+  const height = cardHeight ?? (enlarged ? Math.round(110 + (scale - 1) * 84) : compact ? 82 : Math.round(98 * scale));
   // Deposited actions are worth their cash value and cannot be played again.
   const total = cards.reduce((sum, card) => sum + card.value, 0);
   const bank = useSocialistTheme ? t.socialist.bank : t.common.bank;
   const edges = [...cards].sort((a, b) => b.value - a.value).slice(0, 3);
+  const amountSize = cardWidth
+    ? Math.round((cardWidth * 0.27) - (total >= 100 ? 5 : total >= 10 ? 3 : 0))
+    : Math.round(((compact ? 18 : 21) - (total >= 100 ? 5 : total >= 10 ? 3 : 0)) * scale);
   return (
     <div
       className="pt-3"
       style={{ width }}
     >
-      <BankGroup owner={isYou ? t.common.you : bank} cards={cards}>
+      <BankGroup owner={owner ?? (isYou ? t.common.you : bank)} cards={cards}>
         <span className="group relative isolate block w-full" style={{ height }}>
           {edges.map((card, i) => (
             <span
@@ -67,7 +81,7 @@ export function BankStack({ cards, isYou = true, compact = false, useSocialistTh
             <strong
               data-deal-bank
               className="leading-none font-extrabold tracking-tight text-(--ink-money) tabular-nums"
-              style={{ fontSize: Math.round(((compact ? 18 : 21) - (total >= 100 ? 5 : total >= 10 ? 3 : 0)) * scale) }}
+              style={{ fontSize: amountSize }}
             >
               ${total}M
             </strong>
