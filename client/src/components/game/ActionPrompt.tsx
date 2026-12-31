@@ -133,6 +133,23 @@ export function ActionPrompt({
   const canSubmitPayment =
     totalTableValue === 0 || (mustPayAll ? hasSelectedAll : hasPaidEnough);
 
+  const labels = useSocialistTheme ? t.socialist.cardTypes : t.cardTypes;
+
+  function getActionTitle(): string {
+    if (isJSNChain) return `${labels.justSayNo}!`;
+    switch (action.type) {
+      case "rent":
+      case "debtCollector":
+      case "birthday":
+      case "slyDeal":
+      case "forceDeal":
+      case "dealBreaker":
+        return labels[action.type];
+      default:
+        return useSocialistTheme ? t.socialist.directive : t.prompts.action;
+    }
+  }
+
   function getActionDescription(): string {
     // If in JSN chain, clarify what's happening
     if (isJSNChain) {
@@ -165,10 +182,8 @@ export function ActionPrompt({
     switch (action.type) {
       case "rent":
       case "debtCollector":
-      case "birthday": {
-        const labels = useSocialistTheme ? t.socialist.cardTypes : t.cardTypes;
-        return `${sourcePlayer?.name ?? t.prompts.someone} · ${labels[action.type]}`;
-      }
+      case "birthday":
+        return sourcePlayer?.name ?? t.prompts.someone;
       case "slyDeal":
         return fmt(
           useSocialistTheme ? t.socialist.stealProperty : t.prompts.stealProperty,
@@ -310,7 +325,7 @@ export function ActionPrompt({
       isOpen={true}
       onClose={() => {}}
       closable={false}
-      title={useSocialistTheme ? t.socialist.directive : t.prompts.action}
+      title={getActionTitle()}
       height="h-auto"
       reference={{
         title: t.ui.allOpponents,
