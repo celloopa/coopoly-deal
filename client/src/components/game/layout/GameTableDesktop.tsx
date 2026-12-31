@@ -4,8 +4,9 @@
 import { useTableScale, useViewportPosture } from "../../../hooks/useLayout";
 import { CardPreview } from "./BankGroup";
 import { OpponentTables, OpponentView } from "./OpponentTables";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, PictureInPicture2 } from "lucide-react";
+import { HAND_DRAG_EVENT, type HandDragDetail } from "../FloatingHandPod";
 import type {
   ClientGameState,
   Card,
@@ -101,6 +102,21 @@ export function GameTableDesktop({
 
   const tableScale = useTableScale();
   const { short } = useViewportPosture();
+  const [podDrag, setPodDrag] = useState<HandDragDetail>({ dragging: false, overDock: false });
+  const anchorDrag = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    startedFloating: boolean;
+    draggedOut: boolean;
+  } | null>(null);
+  useEffect(() => {
+    const onDrag = (event: Event) => {
+      setPodDrag((event as CustomEvent<HandDragDetail>).detail);
+    };
+    window.addEventListener(HAND_DRAG_EVENT, onDrag);
+    return () => window.removeEventListener(HAND_DRAG_EVENT, onDrag);
+  }, []);
   const tight = short && tableScale === 1;
   const bottom = me ? (tight ? 136 : Math.round(148 * tableScale)) : 80;
   const pileWidth = tight ? 29 : Math.round(34 * tableScale);
@@ -204,20 +220,103 @@ export function GameTableDesktop({
               />
             </div>
             {onToggleFloatingHand && (
-              <button
-                type="button"
-                onClick={onToggleFloatingHand}
-                title={floatingHand ? "Dock hand to bottom tray" : "Pop out movable hand"}
-                aria-label={floatingHand ? "Dock hand" : "Pop out hand"}
-                aria-pressed={floatingHand}
-                className={`absolute bottom-1.5 left-1/2 z-20 grid size-7 -translate-x-1/2 cursor-pointer place-items-center rounded-full border shadow-md transition-colors ${
-                  floatingHand
-                    ? "border-amber-300/60 bg-[#14171c]/95 text-amber-200 hover:bg-[#1e232c]"
-                    : "border-white/15 bg-black/50 text-white/65 hover:border-white/30 hover:bg-black/75 hover:text-white"
-                }`}
-              >
-                {floatingHand ? <ArrowDownToLine size={14} aria-hidden /> : <PictureInPicture2 size={14} aria-hidden />}
-              </button>
+              <div className="group absolute bottom-0 left-1/2 z-20 flex h-14 w-36 -translate-x-1/2 items-end justify-center pb-1.5">
+                <button
+                  type="button"
+                  title={floatingHand ? "Click or drag hand here to dock" : "Drag out or click to float hand"}
+                  aria-label={floatingHand ? "Dock hand" : "Pop out hand"}
+                  aria-pressed={floatingHand}
+                  onClick={(event) => {
+                    if (event.detail === 0) onToggleFloatingHand();
+                  }}
+                  onPointerDown={(event) => {
+                    if (!event.isPrimary || event.button !== 0) return;
+                    anchorDrag.current = {
+                      id: event.pointerId,
+                      startX: event.clientX,
+                      startY: event.clientY,
+                      startedFloating: Boolean(floatingHand),
+                      draggedOut: false,
+                    };
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerMove={(event) => {
+                    const state = anchorDrag.current;
+                    if (state?.id !== event.pointerId) return;
+                    const dist = Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
+                    if (!state.startedFloating && !state.draggedOut && dist > 8) {
+                      state.draggedOut = true;
+                      const estW = Math.round(380 * tableScale);
+                      try {
+                        localStorage.setItem(
+                          "deal-floating-hand-pos",
+                          JSON.stringify({
+                            x: Math.max(8, Math.min(event.clientX - estW / 2, window.innerWidth - estW - 8)),
+                            y: Math.max(60, Math.min(event.clientY - 18, window.innerHeight - 180)),
+                          }),
+                        );
+                      } catch { /* ignore */ }
+                      onToggleFloatingHand();
+                      return;
+                    }
+                    if (state.draggedOut) {
+                      const pod = document.querySelector<HTMLDivElement>("[data-floating-hand-pod]");
+                      if (pod) {
+                        const x = Math.max(8, Math.min(event.clientX - pod.offsetWidth / 2, window.innerWidth - pod.offsetWidth - 8));
+                        const y = Math.max(60, Math.min(event.clientY - 18, window.innerHeight - pod.offsetHeight - 8));
+                        pod.style.left = `${x}px`;
+                        pod.style.top = `${y}px`;
+                      }
+                      const platter = document.querySelector("[data-platter]");
+                      const overDock = platter ? event.clientY >= platter.getBoundingClientRect().top - 12 : false;
+                      setPodDrag({ dragging: true, overDock });
+                    }
+                  }}
+                  onPointerUp={(event) => {
+                    if (anchorDrag.current?.id === event.pointerId) {
+                      event.currentTarget.releasePointerCapture(event.pointerId);
+                    }
+                  }}
+                  onLostPointerCapture={(event) => {
+                    const state = anchorDrag.current;
+                    if (state?.id !== event.pointerId) return;
+                    anchorDrag.current = null;
+                    if (!state.draggedOut) {
+                      onToggleFloatingHand();
+                      return;
+                    }
+                    const platter = document.querySelector("[data-platter]");
+                    const overDock = platter ? event.clientY >= platter.getBoundingClientRect().top - 12 : false;
+                    setPodDrag({ dragging: false, overDock: false });
+                    if (overDock) {
+                      onToggleFloatingHand();
+                      return;
+                    }
+                    const pod = document.querySelector<HTMLDivElement>("[data-floating-hand-pod]");
+                    if (pod) {
+                      const { x, y } = pod.getBoundingClientRect();
+                      try {
+                        localStorage.setItem("deal-floating-hand-pos", JSON.stringify({ x, y }));
+                      } catch { /* ignore */ }
+                    }
+                  }}
+                  className={`grid size-8 cursor-grab touch-none place-items-center rounded-full border shadow-md transition-all duration-150 active:cursor-grabbing ${
+                    podDrag.overDock
+                      ? "scale-115 opacity-100 border-amber-300 bg-amber-400/25 text-amber-200 ring-4 ring-amber-300/25"
+                      : podDrag.dragging
+                        ? "opacity-100 border-amber-300/50 bg-[#14171c]/95 text-amber-200"
+                        : floatingHand
+                          ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-amber-300/60 bg-[#14171c]/95 text-amber-200 hover:bg-[#1e232c]"
+                          : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-white/20 bg-black/65 text-white/80 hover:border-white/40 hover:bg-black/85 hover:text-white"
+                  }`}
+                >
+                  {floatingHand || podDrag.dragging ? (
+                    <ArrowDownToLine size={15} aria-hidden />
+                  ) : (
+                    <PictureInPicture2 size={15} aria-hidden />
+                  )}
+                </button>
+              </div>
             )}
           </div>
         )}

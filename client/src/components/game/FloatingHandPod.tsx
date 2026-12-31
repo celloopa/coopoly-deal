@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDownToLine, ChevronDown, ChevronUp, GripHorizontal } from "lucide-react";
+import { ChevronDown, ChevronUp, GripHorizontal } from "lucide-react";
 import { useTableScale } from "../../hooks/useLayout";
 
 type Point = { x: number; y: number };
@@ -8,6 +8,22 @@ const positionKey = "deal-floating-hand-pos";
 const scaleKey = "deal-floating-hand-scale";
 const MIN_USER_SCALE = 0.8;
 const MAX_USER_SCALE = 1.35;
+
+export const HAND_DRAG_EVENT = "deal:floating-hand-drag";
+export interface HandDragDetail {
+  dragging: boolean;
+  overDock: boolean;
+}
+
+function isOverDockZone(clientY: number): boolean {
+  const platter = document.querySelector("[data-platter]");
+  if (!platter) return false;
+  return clientY >= platter.getBoundingClientRect().top - 12;
+}
+
+function emitDrag(detail: HandDragDetail) {
+  window.dispatchEvent(new CustomEvent<HandDragDetail>(HAND_DRAG_EVENT, { detail }));
+}
 
 function savedScale(): number {
   try {
@@ -51,7 +67,7 @@ export function FloatingHandPod({ count, isMyTurn, onDock, children }: FloatingH
   const [userScale, setUserScale] = useState<number>(savedScale);
   const [collapsed, setCollapsed] = useState(false);
   const podRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<(Point & { id: number }) | null>(null);
+  const drag = useRef<(Point & { id: number; overDock: boolean }) | null>(null);
   const resize = useRef<{ id: number; startX: number; startScale: number; baseWidth: number } | null>(null);
   const totalScale = scale * userScale;
 
@@ -86,6 +102,7 @@ export function FloatingHandPod({ count, isMyTurn, onDock, children }: FloatingH
   return createPortal(
     <div
       ref={podRef}
+      data-floating-hand-pod
       className={`deal-surface-popover fixed z-40 overflow-visible border border-white/15 shadow-2xl ${collapsed ? "rounded-full" : "rounded-2xl"}`}
       style={{ width: collapsed ? "max-content" : Math.round(380 * totalScale) }}
     >
@@ -94,20 +111,30 @@ export function FloatingHandPod({ count, isMyTurn, onDock, children }: FloatingH
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button")) return;
           const { x, y } = podRef.current!.getBoundingClientRect();
-          drag.current = { id: event.pointerId, x: event.clientX - x, y: event.clientY - y };
+          drag.current = { id: event.pointerId, x: event.clientX - x, y: event.clientY - y, overDock: false };
           event.currentTarget.setPointerCapture(event.pointerId);
+          emitDrag({ dragging: true, overDock: false });
         }}
         onPointerMove={(event) => {
           const offset = drag.current;
           if (offset?.id !== event.pointerId) return;
+          const overDock = isOverDockZone(event.clientY);
+          offset.overDock = overDock;
           place(podRef.current!, { x: event.clientX - offset.x, y: event.clientY - offset.y });
+          emitDrag({ dragging: true, overDock });
         }}
         onPointerUp={(event) => {
           if (drag.current?.id === event.pointerId) event.currentTarget.releasePointerCapture(event.pointerId);
         }}
         onLostPointerCapture={(event) => {
-          if (drag.current?.id !== event.pointerId) return;
+          const active = drag.current;
+          if (active?.id !== event.pointerId) return;
           drag.current = null;
+          emitDrag({ dragging: false, overDock: false });
+          if (active.overDock) {
+            onDock();
+            return;
+          }
           const pod = podRef.current!;
           place(pod, pod.getBoundingClientRect(), true);
         }}
@@ -122,9 +149,6 @@ export function FloatingHandPod({ count, isMyTurn, onDock, children }: FloatingH
           onClick={() => setCollapsed(!collapsed)}
         >
           {collapsed ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </button>
-        <button type="button" className={buttonClass} title="Dock hand to bottom tray" aria-label="Dock hand" onClick={onDock}>
-          <ArrowDownToLine size={16} />
         </button>
       </div>
       {!collapsed && (

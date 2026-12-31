@@ -8,7 +8,7 @@ import { CardHand } from "./CardHand";
 import { useI18n } from "../../i18n";
 import { useGameStore } from "../../hooks/useGameStore";
 import { FloatingHandPod } from "./FloatingHandPod";
-import { Clock, PictureInPicture2 } from "lucide-react";
+import { Clock } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface PlayerTurnBarProps {
@@ -91,18 +91,7 @@ export function PlayerTurnBar({
           : "border-t border-white/10 overflow-y-auto max-h-[40vh]"
       }
     >
-      {hideRedundantChrome && !isHandFloating && (
-        <button
-          type="button"
-          title="Pop out movable hand"
-          aria-label="Pop out hand"
-          onClick={() => onHandModeChange("floating")}
-          className="absolute left-0 top-0 z-20 rounded-lg border border-white/10 bg-black/30 p-1.5 text-white/70 backdrop-blur hover:bg-white/15 hover:text-white"
-        >
-          <PictureInPicture2 size={15} />
-        </button>
-      )}
-      <div className={hideRedundantChrome ? (isHandFloating ? "px-1 pb-1" : "pl-8 pr-1 pb-1") : short ? "px-2 py-1.5" : "px-3 py-4"}>
+      <div className={hideRedundantChrome ? "px-1 pb-1" : short ? "px-2 py-1.5" : "px-3 py-4"}>
         <CardHand
           cards={me.hand ?? []}
           onCardClick={onCardClick}
