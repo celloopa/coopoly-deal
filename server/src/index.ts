@@ -1,3 +1,4 @@
+import { checkInvite, withInvite } from "./invite.ts";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { RoomManager } from "./rooms/room-manager.ts";
@@ -38,6 +39,15 @@ const restoredRooms = roomManager.restore();
 resumeBotTurns(restoredRooms);
 
 const app = new Hono();
+if (process.env.PRIVATE_INVITE_FILE) {
+  app.use("*", async (c, next) => {
+    await next();
+    c.res = withInvite(c.res);
+    c.header("Cache-Control", "private, no-store");
+    c.header("Referrer-Policy", "no-referrer");
+    c.header("X-Frame-Options", "DENY");
+  });
+}
 
 // API routes
 app.route("/api", createApiRoutes(roomManager, notices));
@@ -54,9 +64,11 @@ if (!isDev) {
 
 const server = Bun.serve({
   port: PORT,
-  hostname: "0.0.0.0", // Listen on all network interfaces
+  hostname: process.env.PRIVATE_INVITE_FILE ? "127.0.0.1" : "0.0.0.0",
   fetch(req, server) {
     const url = new URL(req.url);
+    const blocked = checkInvite(req, url);
+    if (blocked) return blocked;
 
     if (url.pathname === "/ws") {
       const upgraded = server.upgrade(req, {

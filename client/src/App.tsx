@@ -394,7 +394,7 @@ function AppMain() {
 
   const handleJoinRoom = useCallback(
     (code: string, name: string) => {
-      startMusic();
+      if (import.meta.env.VITE_DISABLE_MUSIC !== "true") startMusic();
       // Read the stored seat before setPlayer clears it. Only reuse it for the
       // room it belongs to — an id from a previous room would never match, but
       // not sending it says so plainly.
@@ -418,7 +418,7 @@ function AppMain() {
   // born with them. Applying them afterwards over the socket meant the lobby
   // painted the defaults first and visibly rewrote itself a beat later.
   const handleCreateRoom = useCallback(async (name: string) => {
-    startMusic();
+    if (import.meta.env.VITE_DISABLE_MUSIC !== "true") startMusic();
     const { preferredSettings, preferredIsPublic } = useGameStore.getState();
     try {
       const res = await fetch("/api/rooms", {
@@ -447,7 +447,7 @@ function AppMain() {
 
   const handleSpectateRoom = useCallback(
     (code: string) => {
-      startMusic();
+      if (import.meta.env.VITE_DISABLE_MUSIC !== "true") startMusic();
       send({ type: "SPECTATE_ROOM", payload: { roomCode: code } });
     },
     [send, startMusic],
@@ -467,7 +467,7 @@ function AppMain() {
   );
 
   const handleStartGame = useCallback(() => {
-    startMusic();
+    if (import.meta.env.VITE_DISABLE_MUSIC !== "true") startMusic();
     send({ type: "START_GAME" });
   }, [send, startMusic]);
 
@@ -539,7 +539,7 @@ function AppMain() {
     [send],
   );
 
-  const musicProps = {
+  const musicProps = import.meta.env.VITE_DISABLE_MUSIC === "true" ? undefined : {
     isPlaying,
     onToggle: toggleMusic,
     onNext: nextTrack,
@@ -778,7 +778,7 @@ function SpectatorTable({
   onGoHome,
 }: {
   gameState: NonNullable<ReturnType<typeof useGameStore.getState>["gameState"]>;
-  musicControls: {
+  musicControls?: {
     isPlaying: boolean;
     onToggle: () => void;
     onNext: () => void;

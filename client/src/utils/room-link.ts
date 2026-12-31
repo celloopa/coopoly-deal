@@ -4,7 +4,10 @@
 
 /** Deep link that drops the recipient straight into the join gate. */
 export function getJoinUrl(roomCode: string): string {
-  return `${window.location.origin}/join/${roomCode}`;
+  const key = document.querySelector<HTMLMetaElement>(
+    'meta[name="game-invite"]',
+  )?.content;
+  return `${window.location.origin}/join/${roomCode}${key ? "#invite=" + key : ""}`;
 }
 
 /**
