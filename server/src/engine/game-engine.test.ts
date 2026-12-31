@@ -2340,6 +2340,28 @@ describe("GameEngine", () => {
       return { state, engine, playerA, playerB, playerC };
     }
 
+    it("holds the remaining clock for two seconds after the final payment only", () => {
+      const { state, engine, playerA, playerB, playerC } = setupMultiTargetRent();
+      const turn = state.turn!;
+      const remaining = turn.pausedTimeLeft!;
+      expect(remaining).toBeGreaterThan(0);
+      engine.respondPayWithCards(state, playerB.id, ["bank_b"]);
+      expect(turn.expiresAt).toBeNull();
+      expect(turn.resumesAt).toBeUndefined();
+      const before = Date.now();
+      engine.respondPayWithCards(state, playerC.id, ["bank_c"]);
+      expect(turn.resumesAt!).toBeGreaterThanOrEqual(before + 2000);
+      expect(turn.resumesAt!).toBeLessThanOrEqual(Date.now() + 2000);
+      expect(turn.expiresAt).toBe(turn.resumesAt! + remaining);
+
+      const rent = givePlayerCard(playerA, makeRentDual(PropertyColor.Brown, PropertyColor.LightBlue));
+      engine.playActionCard(state, playerA.id, {
+        action: "rentDual", cardId: rent.id, color: PropertyColor.Brown,
+      });
+      expect(turn.pausedTimeLeft).toBe(remaining);
+      expect(turn.resumesAt).toBeUndefined();
+    });
+
     it("keeps the public charge and each outcome through auto-advance", () => {
       const { state, engine, playerA, playerB, playerC } = setupMultiTargetRent();
       state.settings.movesPerTurn = 1;

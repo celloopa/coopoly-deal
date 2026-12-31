@@ -29,8 +29,6 @@ import {
 import { PlayerBoard } from "./PlayerBoard";
 import { CardHand } from "../CardHand";
 import { PrimaryButton } from "../../ui/Button";
-import { useTurnTimer } from "../../../hooks/useTurnTimer";
-import { useSoundManager } from "../../../hooks/useSoundManager";
 import { OpponentCarousel } from "./OpponentCarousel";
 import {
   useGameTableState,
@@ -38,6 +36,7 @@ import {
 } from "./useGameTableState";
 
 interface GameTableCompactProps {
+  timeLeft: number | null;
   gameState: ClientGameState;
   playerId: string;
   draggingCard: Card | null;
@@ -65,6 +64,7 @@ interface GameTableCompactProps {
 }
 
 export function GameTableCompact({
+  timeLeft,
   gameState,
   playerId,
   draggingCard,
@@ -95,6 +95,8 @@ export function GameTableCompact({
     setActiveOppId,
     activeOpp,
     seatPlayers,
+    myPosition,
+    nextId,
     activeOppStats,
     deckCount,
     discardCount,
@@ -110,14 +112,6 @@ export function GameTableCompact({
   const cardsPlayed = gameState.turn?.cardsPlayed ?? 0;
   const currentTurnPlayer = gameState.players.find(
     (p) => p.id === gameState.turn?.playerId,
-  );
-
-  const { play } = useSoundManager();
-  const timeLeft = useTurnTimer(
-    gameState.turn?.expiresAt ?? null,
-    gameState.turn?.pausedTimeLeft ?? null,
-    gameState.serverNow,
-    play,
   );
 
   const boardHandlers = me
@@ -146,7 +140,7 @@ export function GameTableCompact({
     >
       {/* 1. Opponent rail */}
       <OpponentRail
-        players={seatPlayers}
+        players={seatPlayers} myPosition={myPosition}
         activeId={activeOppId}
         onSelect={focusPlayer}
         compact
@@ -168,7 +162,7 @@ export function GameTableCompact({
           overflow: "hidden",
         }}
       >
-        <OpponentView players={opponents} overview={overview} toggle={toggleOverview}
+        <OpponentView nextId={nextId} players={opponents} overview={overview} toggle={toggleOverview}
           highlight={gameState.turn?.playerId} focusPlayer={focusPlayer}>
           <div
             style={{

@@ -18,6 +18,8 @@ import {
 export interface GameTableState {
   /** Current player */
   me: ClientGameState["players"][number] | undefined;
+  myPosition: number;
+  nextId?: string;
   /** All opponents */
   opponents: ReturnType<typeof useActiveOpponent>["opponents"];
   overview: boolean;
@@ -58,7 +60,7 @@ export function useGameTableState(
   gameState: ClientGameState,
   playerId: string,
 ): GameTableState {
-  const { opponents, activeOppId, setActiveOppId, activeOpp } =
+  const { opponents, activeOppId, setActiveOppId, activeOpp, ordered } =
     useActiveOpponent(gameState, playerId);
   const [overview, setOverview] = useState(opponents.length > 1);
   function focusPlayer(id: string) {
@@ -72,8 +74,8 @@ export function useGameTableState(
 
   const seatPlayers = useMemo(
     () =>
-      opponents.map((p, i) =>
-        toSeatPlayer(p, i, allowDuplicateSets, gameState),
+      opponents.map((p) =>
+        toSeatPlayer(p, gameState.players.indexOf(p), allowDuplicateSets, gameState),
       ),
     [opponents, allowDuplicateSets, gameState],
   );
@@ -101,6 +103,8 @@ export function useGameTableState(
 
   return {
     me,
+    myPosition: ordered.findIndex(p => p.id === playerId && p.connected),
+    nextId: ordered[1]?.connected ? ordered[1].id : undefined,
     opponents,
     overview,
     toggleOverview: () => setOverview(value => !value),

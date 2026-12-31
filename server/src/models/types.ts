@@ -228,6 +228,7 @@ export interface TurnState {
   pendingWildcardAssignment: PendingWildcardAssignment | null; // Keep for backward compatibility, but we'll use the array
   rentMultiplier: number; // Tracks active "Double the Rent" multiplier (1 = normal, 2 = doubled, 4 = double-doubled)
   expiresAt: number | null; // Timestamp when the current turn/action expires
+  resumesAt?: number; // Clock stays frozen until this server timestamp.
   pausedTimeLeft: number | null; // How much time was left when paused
 }
 

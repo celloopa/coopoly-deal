@@ -16,7 +16,9 @@ export function useTurnTimer(
   pausedTimeLeft: number | null,
   serverNow: number | undefined,
   play: (effect: SoundEffect) => void,
+  resumesAt?: number,
 ) {
+  const [resumeIn, setResumeIn] = useState(0);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   // Survives the effect re-running (every state update re-anchors the clock)
   // so we don't replay the same countdown beep.
@@ -27,15 +29,21 @@ export function useTurnTimer(
     // it sets the other, and taking the paused value first would freeze the
     // display on a snapshot that carried both.
     if (expiresAt) {
-      const deadline = Date.now() + (expiresAt - (serverNow ?? Date.now()));
+      const offset = Date.now() - (serverNow ?? Date.now());
+      const deadline = expiresAt + offset;
+      const resume = resumesAt ? resumesAt + offset : 0;
 
       const updateTimer = () => {
+        const now = Date.now();
+        const delay = Math.max(0, resume - now);
+        setResumeIn(Math.ceil(delay / 1000));
         const remaining = Math.max(
           0,
-          Math.ceil((deadline - Date.now()) / 1000),
+          Math.ceil((deadline - now - delay) / 1000),
         );
         setTimeLeft(remaining);
 
+        if (delay > 0) return;
         if (remaining > 5) {
           lastBeepedTime.current = -1;
         } else if (remaining > 0 && remaining !== lastBeepedTime.current) {
@@ -46,9 +54,14 @@ export function useTurnTimer(
 
       updateTimer();
       const interval = setInterval(updateTimer, 1000);
-      return () => clearInterval(interval);
+      const wake = resume > Date.now() ? setTimeout(updateTimer, resume - Date.now()) : undefined;
+      return () => {
+        clearInterval(interval);
+        clearTimeout(wake);
+      };
     }
 
+    setResumeIn(0);
     if (pausedTimeLeft !== null && pausedTimeLeft !== undefined) {
       // Paused (an action is pending) — hold the remaining time on screen.
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -57,7 +70,7 @@ export function useTurnTimer(
     }
 
     setTimeLeft(null);
-  }, [expiresAt, pausedTimeLeft, serverNow, play]);
+  }, [expiresAt, pausedTimeLeft, serverNow, play, resumesAt]);
 
-  return timeLeft;
+  return { timeLeft, resumeIn };
 }

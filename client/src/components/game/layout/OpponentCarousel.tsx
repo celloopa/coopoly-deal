@@ -1,3 +1,4 @@
+import { turnOrder } from "./turnOrder";
 // OpponentCarousel — shared swipeable carousel of opponent boards,
 // the useActiveOpponent hook, and shared utilities (avatar colors,
 // toSeatPlayer) used by both GameTableCompact and GameTableDesktop.
@@ -64,12 +65,15 @@ export function useActiveOpponent(
   gameState: ClientGameState,
   playerId: string,
 ) {
-  const opponents = useMemo(
-    () => gameState.players.filter((p) => p.id !== playerId),
-    [gameState.players, playerId],
-  );
-
   const turnOwnerId = gameState.turn?.playerId;
+  const ordered = useMemo(
+    () => turnOrder(gameState.players, turnOwnerId),
+    [gameState.players, turnOwnerId],
+  );
+  const opponents = useMemo(
+    () => ordered.filter((p) => p.id !== playerId),
+    [ordered, playerId],
+  );
   const turnOwnerIsOpponent = turnOwnerId && turnOwnerId !== playerId;
 
   const [activeOppId, setActiveOppId] = useState<string | null>(
@@ -87,7 +91,7 @@ export function useActiveOpponent(
     [opponents, activeOppId],
   );
 
-  return { opponents, activeOppId, setActiveOppId, activeOpp };
+  return { opponents, activeOppId, setActiveOppId, activeOpp, ordered };
 }
 
 // ────────────────────────────────────────────────────────────────────

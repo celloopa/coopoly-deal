@@ -229,6 +229,7 @@ export interface TurnState {
   pendingWildcardAssignment: PendingWildcardAssignment | null;
   rentMultiplier: number;
   expiresAt: number | null;
+  resumesAt?: number; // Clock stays frozen until this server timestamp.
   pausedTimeLeft: number | null;
 }
 

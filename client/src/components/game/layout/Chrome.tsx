@@ -782,6 +782,7 @@ export function OpponentSeat({
 // ────────────────────────────────────────────────────────────────────
 
 interface OpponentRailProps {
+  myPosition: number;
   players: OpponentSeatPlayer[];
   activeId: string | null;
   onSelect: (id: string) => void;
@@ -793,6 +794,7 @@ interface OpponentRailProps {
 }
 
 export function OpponentRail({
+  myPosition,
   players,
   activeId,
   onSelect,
@@ -823,6 +825,24 @@ export function OpponentRail({
     });
   }, [activeId]);
 
+  const seats = players.map(p => (
+    <OpponentSeat
+      key={p.id}
+      player={p}
+      isActive={p.id === activeId}
+      scale={compact ? 1 : scale}
+      compact={compact}
+      onClick={() => onSelect(p.id)}
+    />
+  ));
+  if (myPosition >= 0) {
+    seats.splice(myPosition, 0,
+      <span key="self" className="shrink-0 whitespace-nowrap rounded-full border border-amber-200/40 bg-amber-300/15 px-2 py-1 text-xs font-bold text-amber-200">
+        {myPosition === 0 ? t.game.yourTurn : myPosition === 1 ? t.common.next + " · " + t.common.you : "#" + (myPosition + 1) + " · " + t.common.you}
+      </span>
+    );
+  }
+
   return (
     <div
       style={{
@@ -841,11 +861,11 @@ export function OpponentRail({
         style={{
           display: "flex",
           alignItems: "center",
-          justifyContent: compact ? "flex-start" : "center",
+          justifyContent: compact ? "flex-start" : "safe center",
           gap: compact ? undefined : 18,
           overflowX: "auto",
           scrollSnapType: compact ? "none" : "x mandatory",
-          padding: compact ? "4px 12px" : "8px 240px",
+          padding: compact ? "4px 12px" : "8px 52px",
           height: "100%",
           scrollbarWidth: "none",
         }}
@@ -865,28 +885,9 @@ export function OpponentRail({
               flexShrink: 0,
             }}
           >
-            {players.map((p) => (
-              <OpponentSeat
-                key={p.id}
-                player={p}
-                isActive={p.id === activeId}
-                scale={1}
-                compact
-                onClick={() => onSelect(p.id)}
-              />
-            ))}
+            {seats}
           </div>
-        ) : (
-          players.map((p) => (
-            <OpponentSeat
-              key={p.id}
-              player={p}
-              isActive={p.id === activeId}
-              scale={scale}
-              onClick={() => onSelect(p.id)}
-            />
-          ))
-        )}
+        ) : seats}
         {!compact && <div style={{ flex: "0 0 1px" }} />} {/* gap sentinel for scroll-snap */}
       </div>
       {showArrows && (

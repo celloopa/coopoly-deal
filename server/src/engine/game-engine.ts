@@ -466,8 +466,7 @@ export class GameEngine {
       // hands it to one empty seat after another until there is no turn left.
       // A turn already paused for a pending action is left to that machinery.
       if (turn && turn.expiresAt !== null) {
-        turn.pausedTimeLeft = Math.max(0, turn.expiresAt - Date.now());
-        turn.expiresAt = null;
+        this.pauseClock(turn);
         return true;
       }
       return false;
@@ -485,7 +484,7 @@ export class GameEngine {
     if (
       turn.expiresAt === null &&
       turn.pausedTimeLeft !== null &&
-      !turn.pendingAction
+      !turn.pendingAction && !turn.pendingWildcardAssignment
     ) {
       turn.expiresAt = Date.now() + turn.pausedTimeLeft;
       turn.pausedTimeLeft = null;
@@ -1068,13 +1067,7 @@ export class GameEngine {
     };
     state.turn!.pendingAction = action;
     state.turn!.phase = TurnPhase.ActionPending;
-    if (state.settings.turnTimer > 0 && state.turn!.expiresAt) {
-      state.turn!.pausedTimeLeft = Math.max(
-        0,
-        state.turn!.expiresAt - Date.now(),
-      );
-      state.turn!.expiresAt = null;
-    }
+    this.pauseClock(state.turn!);
 
     // Reset multiplier after using it
     turn.rentMultiplier = 1;
@@ -1112,13 +1105,7 @@ export class GameEngine {
     };
     state.turn!.pendingAction = action;
     state.turn!.phase = TurnPhase.ActionPending;
-    if (state.settings.turnTimer > 0 && state.turn!.expiresAt) {
-      state.turn!.pausedTimeLeft = Math.max(
-        0,
-        state.turn!.expiresAt - Date.now(),
-      );
-      state.turn!.expiresAt = null;
-    }
+    this.pauseClock(state.turn!);
 
     // Reset multiplier after using it
     turn.rentMultiplier = 1;
@@ -1481,6 +1468,22 @@ export class GameEngine {
     this.tryResolveAction(state);
   }
 
+  private pauseClock(turn: TurnState): void {
+    if (turn.expiresAt == null) return;
+    // Another action during the grace period cannot bank unused grace time.
+    const now = Date.now();
+    turn.pausedTimeLeft = Math.max(0, turn.expiresAt - Math.max(now, turn.resumesAt ?? now));
+    turn.expiresAt = null;
+    turn.resumesAt = undefined;
+  }
+
+  private resumeAfterResponses(turn: TurnState): void {
+    if (turn.pausedTimeLeft == null) return;
+    turn.resumesAt = Date.now() + 2000;
+    turn.expiresAt = turn.resumesAt + turn.pausedTimeLeft;
+    turn.pausedTimeLeft = null;
+  }
+
   private tryResolveAction(state: GameState): void {
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
@@ -1503,10 +1506,7 @@ export class GameEngine {
       // Only change phase if there's no pending wildcard assignment
       if (!turn.pendingWildcardAssignment) {
         turn.phase = TurnPhase.Play;
-        if (state.settings.turnTimer > 0 && turn.pausedTimeLeft !== null) {
-          turn.expiresAt = Date.now() + turn.pausedTimeLeft;
-          turn.pausedTimeLeft = null;
-        }
+        this.resumeAfterResponses(turn);
         this.tryAutoEndTurn(state);
       }
     }
@@ -1538,10 +1538,7 @@ export class GameEngine {
     turn.pendingWildcardAssignment = turn.pendingWildcardAssignments[0]!;
 
     turn.phase = TurnPhase.ActionPending;
-    if (state.settings.turnTimer > 0 && turn.expiresAt) {
-      turn.pausedTimeLeft = Math.max(0, turn.expiresAt - Date.now());
-      turn.expiresAt = null;
-    }
+    this.pauseClock(turn);
   }
 
   // -- Rearrange properties --
@@ -1658,10 +1655,7 @@ export class GameEngine {
     // Resume normal turn flow if no more assignments and no pending actions
     if (turn.pendingWildcardAssignments.length === 0 && !turn.pendingAction) {
       turn.phase = TurnPhase.Play;
-      if (state.settings.turnTimer > 0 && turn.pausedTimeLeft !== null) {
-        turn.expiresAt = Date.now() + turn.pausedTimeLeft;
-        turn.pausedTimeLeft = null;
-      }
+      this.resumeAfterResponses(turn);
       // If the wildcard assignment was the last thing blocking turn
       // completion (e.g. user played their 3rd action card which stole
       // a wildcard), auto-advance now. Without this the turn just sits
@@ -1798,13 +1792,7 @@ export class GameEngine {
     this.incrementPlays(state);
     state.turn!.pendingAction = action;
     state.turn!.phase = TurnPhase.ActionPending;
-    if (state.settings.turnTimer > 0 && state.turn!.expiresAt) {
-      state.turn!.pausedTimeLeft = Math.max(
-        0,
-        state.turn!.expiresAt - Date.now(),
-      );
-      state.turn!.expiresAt = null;
-    }
+    this.pauseClock(state.turn!);
     this.record(state, {
       kind: "play", actor: this.getPlayer(state, action.sourcePlayerId).name,
       card: card.type, amount: action.amount, color: action.selectedCards?.targetSetColor,

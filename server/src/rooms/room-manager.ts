@@ -134,6 +134,7 @@ export class RoomManager {
     // wedged bot.
     game.lastActivityAt += downtime;
     if (game.turn?.expiresAt != null) game.turn.expiresAt += downtime;
+    if (game.turn?.resumesAt != null) game.turn.resumesAt += downtime;
 
     if (game.phase === GamePhase.Waiting) {
       // Leaving a lobby already drops you from it (GameEngine.removePlayer), so

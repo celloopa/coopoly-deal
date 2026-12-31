@@ -69,6 +69,8 @@ export function GameTableDesktop({
     setActiveOppId,
     activeOpp,
     seatPlayers,
+    myPosition,
+    nextId,
     activeOppStats,
     allowDuplicateSets,
     deckCount,
@@ -110,7 +112,7 @@ export function GameTableDesktop({
         }}
       >
         <OpponentRail
-          players={seatPlayers}
+          players={seatPlayers} myPosition={myPosition}
           activeId={activeOppId}
           onSelect={focusPlayer}
           onScrollLeft={() => {
@@ -159,7 +161,7 @@ export function GameTableDesktop({
             overflow: "hidden",
           }}
         >
-          <OpponentView players={opponents} overview={overview} toggle={toggleOverview}
+          <OpponentView nextId={nextId} players={opponents} overview={overview} toggle={toggleOverview}
             highlight={gameState.turn?.playerId} focusPlayer={focusPlayer}>
             <div
               style={{

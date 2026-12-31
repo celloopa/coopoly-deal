@@ -1,3 +1,4 @@
+import { turnOrder } from "./layout/turnOrder";
 import { OpeningRoll } from "./OpeningRoll";
 import { TurnSummary } from "./TurnSummary";
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -169,7 +170,8 @@ export function GameTable({
       setSelectedCard(null);
     }
   }, [selectedCard, isCardStillInHand]);
-  const opponents = gameState.players.filter((p) => p.id !== playerId);
+  const orderedPlayers = turnOrder(gameState.players, gameState.turn?.playerId);
+  const opponents = orderedPlayers.filter((p) => p.id !== playerId);
   const isMyTurn = gameState.turn?.playerId === playerId;
   // If the turn ends while a dialog/prompt is open (e.g. the player
   // started picking targets for a Force Deal but ran out the clock),
@@ -189,7 +191,7 @@ export function GameTable({
   }, [isMyTurn]);
   const turnPhase = gameState.turn?.phase;
   const cardsPlayed = gameState.turn?.cardsPlayed ?? 0;
-  const timeLeft = useTurnTimer(
+  const { timeLeft, resumeIn } = useTurnTimer(
     gameState.phase === GamePhase.Finished
       ? null
       : (gameState.turn?.expiresAt ?? null),
@@ -198,6 +200,7 @@ export function GameTable({
       : (gameState.turn?.pausedTimeLeft ?? null),
     gameState.serverNow,
     play,
+    gameState.turn?.resumesAt,
   );
   const pendingAction = gameState.turn?.pendingAction;
   const pendingWildcardAssignment =
@@ -539,6 +542,11 @@ export function GameTable({
       className={`h-dynamic-screen no-text-select ${themeData.feltClass} felt-surface flex flex-col overflow-hidden relative`}
       style={{ overscrollBehavior: "none" }}
     >
+      {isMyTurn && resumeIn > 0 && (
+        <div role="status" className="pointer-events-none absolute top-16 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-300/40 bg-[#191613] px-4 py-2 text-sm font-semibold text-amber-100 shadow-lg">
+          Timer resumes in <b className="text-lg tabular-nums">{resumeIn}s</b>
+        </div>
+      )}
       <OpeningRoll key={gameState.startedAt} game={gameState} />
       <TopBar
         summary={<TurnSummary rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
@@ -580,6 +588,7 @@ export function GameTable({
       ) : (
         <>
           <GameTableCompact
+            timeLeft={timeLeft}
             gameState={gameState}
             playerId={playerId}
             draggingCard={draggingCard}
@@ -649,7 +658,7 @@ export function GameTable({
           summary={<TurnSummary inline rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
           action={pendingAction}
           playerId={playerId}
-          players={gameState.players}
+          players={orderedPlayers}
           settings={gameState.settings}
           onPayWithCards={onPayWithCards}
           onJustSayNo={onJustSayNo}
