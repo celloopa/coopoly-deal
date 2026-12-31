@@ -369,6 +369,7 @@ export function createWebSocketHandlers(
           break;
 
         case "DEV_INJECT_CARD":
+          if (process.env.NODE_ENV === "production") throw new Error("Developer tools disabled");
           handleDevInjectCard(
             ws,
             msg.payload.cardType,
@@ -378,6 +379,7 @@ export function createWebSocketHandlers(
           break;
 
         case "DEV_GIVE_COMPLETE_SET":
+          if (process.env.NODE_ENV === "production") throw new Error("Developer tools disabled");
           handleDevGiveCompleteSet(
             ws,
             msg.payload.color,
@@ -386,6 +388,7 @@ export function createWebSocketHandlers(
           break;
 
         case "DEV_SET_MONEY":
+          if (process.env.NODE_ENV === "production") throw new Error("Developer tools disabled");
           handleDevSetMoney(
             ws,
             msg.payload.amount,
