@@ -134,6 +134,7 @@ export function OpponentTables({
   }
 
   const rowScroll = Boolean(lanes || horizontal);
+  const centerCards = Boolean(lanes && players.length <= 2);
   return (
     <div
       className={`shrink-0 text-(--ink-primary) ${
@@ -290,7 +291,9 @@ export function OpponentTables({
               <div
                 className={
                   lanes
-                    ? "mt-1 flex flex-col"
+                    ? centerCards
+                      ? "my-auto flex flex-col items-center py-2"
+                      : "mt-1 flex flex-col"
                     : "mt-1 flex flex-wrap items-start gap-2"
                 }
               >
@@ -302,7 +305,7 @@ export function OpponentTables({
                     key={index}
                     className={
                       lanes
-                        ? `flex w-full flex-wrap items-start ${index === 1 ? "gap-1.5" : unfoldPartials ? "gap-4" : "gap-3"} empty:hidden ${
+                        ? `flex w-full flex-wrap items-start ${centerCards ? "justify-center" : ""} ${index === 1 ? "gap-1.5" : unfoldPartials ? "gap-4" : "gap-3"} empty:hidden ${
                             index === 1 && partialSets.length > 0
                               ? "mt-3 border-t border-(--surface-hairline) pt-2.5"
                               : ""
