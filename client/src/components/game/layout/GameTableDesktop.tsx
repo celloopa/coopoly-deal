@@ -27,6 +27,7 @@ import {
 } from "./useGameTableState";
 
 interface GameTableDesktopProps {
+  waitingIds: string[];
   gameState: ClientGameState;
   playerId: string;
   draggingCard: Card | null;
@@ -46,6 +47,7 @@ interface GameTableDesktopProps {
 }
 
 export function GameTableDesktop({
+  waitingIds,
   gameState,
   playerId,
   draggingCard,
@@ -161,7 +163,7 @@ export function GameTableDesktop({
             overflow: "hidden",
           }}
         >
-          <OpponentView nextId={nextId} players={opponents} overview={overview} toggle={toggleOverview}
+          <OpponentView waitingIds={waitingIds} nextId={nextId} players={opponents} overview={overview} toggle={toggleOverview}
             highlight={gameState.turn?.playerId} focusPlayer={focusPlayer}>
             <div
               style={{

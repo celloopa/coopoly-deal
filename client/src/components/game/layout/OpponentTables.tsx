@@ -1,9 +1,11 @@
+import { BankTotal, ResponseBadge } from "./TableIndicators";
 import { CardGroup } from "./CardGroup";
 import { motion, useReducedMotion } from "framer-motion";
 import { createPortal } from "react-dom";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ChevronDown,
+  ArrowRightCircle,
   Columns2,
   Layers3,
   Maximize2,
@@ -26,6 +28,7 @@ import {
 interface Props {
   players: Pick<ClientPlayer, "id" | "name" | "properties" | "bank">[];
   nextId?: string;
+  waitingIds?: string[];
   highlight?: string | null;
   focusPlayer?: (id: string) => void;
 }
@@ -35,6 +38,7 @@ export function OpponentTables({
   players,
   highlight,
   nextId,
+  waitingIds,
   focusPlayer,
 }: Props) {
   const { t } = useI18n();
@@ -69,7 +73,7 @@ export function OpponentTables({
       className="grid shrink-0 items-start gap-2 text-[#f5ead0]"
       style={{
         gridTemplateColumns:
-          "repeat(auto-fit,minmax(min(100%, clamp(138px, 19vw, 228px)),1fr))",
+          "repeat(auto-fit,minmax(min(100%, clamp(158px, 22vw, 260px)),1fr))",
       }}
     >
       {players.map((p) => (
@@ -80,11 +84,6 @@ export function OpponentTables({
           aria-label={p.name}
           className={`min-w-0 rounded-xl border bg-black/20 p-2 ${highlight === p.id ? "border-amber-300/70" : "border-white/10"}`}
         >
-          {nextId === p.id && (
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-              {t.common.next}
-            </div>
-          )}
           <div className="flex flex-wrap items-center gap-x-2 text-sm font-bold">
             <button
               type="button"
@@ -105,6 +104,18 @@ export function OpponentTables({
                 }
               />
               <span className="truncate">{p.name}</span>
+              {waitingIds?.includes(p.id) ? (
+                <ResponseBadge />
+              ) : (
+                nextId === p.id && (
+                  <ArrowRightCircle
+                    role="img"
+                    aria-label={t.common.next}
+                    className="shrink-0 text-emerald-300"
+                    size={16}
+                  />
+                )
+              )}
             </button>
             {focusPlayer && (
               <button
@@ -116,10 +127,7 @@ export function OpponentTables({
                 <Layers3 size={15} />
               </button>
             )}
-            <span className="text-xs text-amber-200">
-              {soc ? t.socialist.bank : t.common.bank} ·{" "}
-              {p.bank.reduce((n, c) => n + c.value, 0)}M
-            </span>
+            <BankTotal amount={p.bank.reduce((n, c) => n + c.value, 0)} />
           </div>
           {!collapsed.includes(p.id) && (
             <div className="mt-1 flex flex-wrap items-start gap-1.5">
@@ -153,7 +161,7 @@ export function OpponentTables({
                   names={p.bank.map(label)}
                 />
               )}
-              {!p.properties.length && (
+              {!p.properties.length && !p.bank.length && (
                 <span className="text-xs text-white/60">
                   {t.game.noProperties}
                 </span>
@@ -170,6 +178,7 @@ export function OpponentView({
   players,
   highlight,
   nextId,
+  waitingIds,
   children,
   focusPlayer,
   overview,
@@ -229,6 +238,7 @@ export function OpponentView({
             players={players}
             highlight={highlight}
             nextId={nextId}
+            waitingIds={waitingIds}
             focusPlayer={(id) => {
               setExpanded(false);
               focusPlayer?.(id);

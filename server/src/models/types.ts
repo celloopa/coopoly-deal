@@ -52,7 +52,7 @@ export interface GameSettings {
 
 export const DEFAULT_SETTINGS: GameSettings = {
   maxHandSize: 7,
-  turnTimer: 30,
+  turnTimer: 60,
   allowDuplicateSets: true,
   wildcardFlipCountsAsMove: false,
   botSpeed: "normal",

@@ -9,6 +9,7 @@ import {
   TurnPhase,
   CardType,
   PropertyColor as PropertyColorEnum,
+  isPlayerWaitingForAction,
   isSetComplete,
   getPropertyColorLabel,
 } from "../../types/game";
@@ -172,6 +173,7 @@ export function GameTable({
     }
   }, [selectedCard, isCardStillInHand]);
   const orderedPlayers = turnOrder(gameState.players, gameState.turn?.playerId);
+  const waitingIds = orderedPlayers.filter(p => isPlayerWaitingForAction(gameState, p.id)).map(p => p.id);
   const opponents = orderedPlayers.filter((p) => p.id !== playerId);
   const isMyTurn = gameState.turn?.playerId === playerId;
   // If the turn ends while a dialog/prompt is open (e.g. the player
@@ -522,6 +524,7 @@ export function GameTable({
         playerRefs={playerRefs}
         cardHandRef={cardHandRef}
         needsDiscard={needsDiscard ?? false}
+        paused={resumeIn > 0 || gameState.turn?.pausedTimeLeft != null}
         timeLeft={timeLeft}
         selectedCard={selectedCard ?? armedCard}
         shakingCardId={shakingCardId}
@@ -575,6 +578,7 @@ export function GameTable({
       {/* Game area — branches on layout mode */}
       {layoutMode === "table" ? (
         <GameTableDesktop
+          waitingIds={waitingIds}
           gameState={gameState}
           playerId={playerId}
           draggingCard={draggingCard}
@@ -590,6 +594,8 @@ export function GameTable({
       ) : (
         <>
           <GameTableCompact
+            waitingIds={waitingIds}
+            paused={resumeIn > 0 || gameState.turn?.pausedTimeLeft != null}
             timeLeft={timeLeft}
             gameState={gameState}
             playerId={playerId}
@@ -657,6 +663,7 @@ export function GameTable({
       {/* Pending action prompt */}
       {pendingAction && me && (
         <ActionPrompt
+          waitingIds={waitingIds}
           onRules={() => openModal("rules")}
           summary={<TurnSummary inline rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(!summaryOpen)} />}
           action={pendingAction}

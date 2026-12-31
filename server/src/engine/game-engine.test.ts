@@ -1827,6 +1827,14 @@ describe("GameEngine", () => {
   // 12. Game Settings
   // -------------------------------------------------------------------------
   describe("Game Settings", () => {
+    it("starts standard turns with one minute", () => {
+      const before = Date.now();
+      const { state } = startTestGame();
+      expect(state.settings.turnTimer).toBe(60);
+      expect(state.turn!.expiresAt!).toBeGreaterThanOrEqual(before + 60000);
+      expect(state.turn!.expiresAt!).toBeLessThanOrEqual(Date.now() + 60000);
+    });
+
     it("default maxHandSize is 7", () => {
       const { state } = createTestGame(2);
       expect(state.settings.maxHandSize).toBe(7);

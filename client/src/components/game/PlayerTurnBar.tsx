@@ -1,3 +1,4 @@
+import { TurnClock } from "./TurnClock";
 import { MovesLeft } from "./MovesLeft";
 import type { ClientGameState, Card, PropertyColor } from "../../types/game";
 import { TurnPhase, isPlayerWaitingForAction } from "../../types/game";
@@ -14,6 +15,7 @@ interface PlayerTurnBarProps {
   playerRefs: React.MutableRefObject<(HTMLDivElement | null)[]>;
   cardHandRef: React.RefObject<HTMLDivElement | null>;
   needsDiscard: boolean;
+  paused: boolean;
   timeLeft: number | null;
   selectedCard: Card | null;
   shakingCardId: string | null;
@@ -39,6 +41,7 @@ export function PlayerTurnBar({
   playerRefs,
   cardHandRef,
   needsDiscard,
+  paused,
   timeLeft,
   selectedCard,
   shakingCardId,
@@ -125,7 +128,7 @@ export function PlayerTurnBar({
       <div className="flex items-center justify-between px-3 py-1.5 shrink-0 mt-1">
         {/* Deck/Discard - left side */}
         {hideRedundantChrome ? (
-          <div className="shrink-0" style={{ width: 90 }} />
+          <div />
         ) : (
         <div className="flex items-center gap-1.5 scale-75 origin-left">
           <div className="relative">
@@ -170,40 +173,16 @@ export function PlayerTurnBar({
                 to end turn
               </p>
             </div>
-          ) : isMyTurn ? (
-            <div>
-              <div className="flex items-center justify-center gap-1.5">
-                <p className="text-yellow-400 font-bold text-xs">{t.game.yourTurn}</p>
-                {timeLeft !== null && (
-                  <span
-                    className={`text-[10px] font-mono px-1 py-0.5 rounded ${timeLeft <= 10 ? "bg-red-500/20 text-red-400" : "bg-white/10 text-gray-300"}`}
-                  >
-                    {timeLeft}s
-                  </span>
-                )}
-              </div>
-              <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
-            </div>
           ) : (
-            <div>
-              <div className="flex items-center justify-center gap-1.5">
-                <p className="text-gray-300 text-xs">
-                  {currentTurnPlayer?.name}'s{" "}
-                  {useSocialistTheme ? t.socialist.shift : t.common.turn}
-                </p>
-                {timeLeft !== null && (
-                  <span
-                    className={`text-[10px] font-mono px-1 py-0.5 rounded ${timeLeft <= 10 ? "bg-red-500/20 text-red-400" : "bg-white/10 text-gray-300"}`}
-                  >
-                    {timeLeft}s
-                  </span>
-                )}
-              </div>
-              <p className="text-gray-500 text-[10px]">
-                {turnPhase === TurnPhase.ActionPending
-                  ? t.game.waitingForResponses
-                  : t.game.playing}
-              </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {isMyTurn ? (
+                <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
+              ) : (
+                <span className="max-w-32 truncate text-sm font-semibold text-gray-200">
+                  {currentTurnPlayer?.name}
+                </span>
+              )}
+              <TurnClock seconds={timeLeft} paused={paused} />
             </div>
           )}
         </div>

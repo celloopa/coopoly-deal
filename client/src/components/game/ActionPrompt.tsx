@@ -9,13 +9,13 @@ import type {
 import { CardType } from "../../types/game";
 import { GameCard } from "../cards/GameCard";
 import { BottomSheet } from "../common/BottomSheet";
-import { getQuirkySaying } from "../../utils/quirkySayings";
 import { PrimaryButton, DangerButton } from "../ui/Button";
 import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
 import { fmt } from "../../i18n/format";
 
 interface ActionPromptProps {
+  waitingIds: string[];
   onRules?: () => void;
   summary?: React.ReactNode;
   action: PendingAction;
@@ -28,6 +28,7 @@ interface ActionPromptProps {
 }
 
 export function ActionPrompt({
+  waitingIds,
   onRules,
   summary,
   action,
@@ -57,16 +58,6 @@ export function ActionPrompt({
     hasResponded,
     hasJSNChain: !!action.justSayNoChain,
   });
-
-  const [quirkySaying] = useState(() =>
-    sourcePlayer
-      ? getQuirkySaying(
-          action.type,
-          sourcePlayer.name,
-          useSocialistTheme,
-        )
-      : null,
-  );
 
   const isJSNChain = action.justSayNoChain;
   if (isJSNChain) {
@@ -313,7 +304,7 @@ export function ActionPrompt({
       height="h-auto"
       reference={{
         title: t.ui.allOpponents,
-        content: <OpponentTables players={players.filter(p => p.id !== playerId)} highlight={action.sourcePlayerId} />,
+        content: <OpponentTables waitingIds={waitingIds} players={players.filter(p => p.id !== playerId)} highlight={action.sourcePlayerId} />,
       }}
       footer={footerButtons}
       playSound={true}
@@ -321,12 +312,6 @@ export function ActionPrompt({
       <p className="text-gray-300 text-sm mb-2">{getActionDescription()}</p>
       {onRules && <button type="button" onClick={onRules} className="float-right cursor-pointer px-2 py-1 text-sm font-semibold text-amber-200 underline">{t.common.rules}</button>}
       {summary}
-      {quirkySaying && (
-        <p className="text-yellow-400 text-xs italic mb-4 border-l-2 border-yellow-500/50 pl-2 py-1 bg-yellow-500/10 rounded-r">
-          "{quirkySaying}"
-        </p>
-      )}
-
       {/* Show Deal Breaker preview - complete set being stolen */}
       {showDealBreakerPreview && (
         <div className="mb-4 bg-black/30 rounded-lg p-3">

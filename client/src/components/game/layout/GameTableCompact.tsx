@@ -1,3 +1,5 @@
+import { TurnClock } from "../TurnClock";
+import { BankTotal } from "./TableIndicators";
 import { MovesLeft } from "../MovesLeft";
 import { OpponentView } from "./OpponentTables";
 // GameTableCompact — mobile/tablet layout (<1024px).
@@ -23,7 +25,6 @@ import { useI18n } from "../../../i18n";
 import { fmt } from "../../../i18n/format";
 import {
   OpponentRail,
-  TurnPill,
 } from "./Chrome";
 
 import { PlayerBoard } from "./PlayerBoard";
@@ -36,6 +37,8 @@ import {
 } from "./useGameTableState";
 
 interface GameTableCompactProps {
+  waitingIds: string[];
+  paused: boolean;
   timeLeft: number | null;
   gameState: ClientGameState;
   playerId: string;
@@ -64,6 +67,8 @@ interface GameTableCompactProps {
 }
 
 export function GameTableCompact({
+  waitingIds,
+  paused,
   timeLeft,
   gameState,
   playerId,
@@ -162,7 +167,7 @@ export function GameTableCompact({
           overflow: "hidden",
         }}
       >
-        <OpponentView nextId={nextId} players={opponents} overview={overview} toggle={toggleOverview}
+        <OpponentView waitingIds={waitingIds} nextId={nextId} players={opponents} overview={overview} toggle={toggleOverview}
           highlight={gameState.turn?.playerId} focusPlayer={focusPlayer}>
           <div
             style={{
@@ -272,34 +277,14 @@ export function GameTableCompact({
             </span>
           </span>
         </div>
-        {isMyTurn ? (
-          <TurnPill
-            status="your"
-            label={
-              timeLeft != null
-                ? `${t.game.yourTurn} · ${timeLeft}s`
-                : t.game.yourTurn
-            }
-            sub={<MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />}
-          />
-        ) : (
-          <TurnPill
-            status="waiting"
-            label={
-              currentTurnPlayer
-                ? fmt(t.ui.playersTurn, {
-                    name: currentTurnPlayer.name,
-                    turn: useSocialistTheme ? t.socialist.shift : t.common.turn,
-                  })
-                : `${t.game.waitingForResponses.replace("...", "")}`
-            }
-            sub={
-              turnPhase === TurnPhase.ActionPending
-                ? t.game.waitingForResponses
-                : t.game.playing
-            }
-          />
-        )}
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
+          {isMyTurn ? (
+            <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
+          ) : (
+            <span className="max-w-24 truncate text-sm font-semibold text-white">{currentTurnPlayer?.name}</span>
+          )}
+          <TurnClock seconds={timeLeft} paused={paused} />
+        </div>
         {isMyTurn && turnPhase !== TurnPhase.ActionPending && (
           <PrimaryButton onClick={onEndTurn} disabled={needsDiscard} size="sm">
             {t.game.endTurn}
@@ -332,18 +317,9 @@ export function GameTableCompact({
             flexDirection: "column",
           }}
         >
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 8,
-              color: "rgba(245,234,208,0.6)",
-              letterSpacing: "0.08em",
-              marginBottom: 3,
-              textTransform: "uppercase",
-              flexShrink: 0,
-            }}
-          >
-            {t.ui.yourSetsAndBank}
+          <div className="mb-1 flex shrink-0 items-center justify-between">
+            <span className="truncate text-xs font-semibold text-white/80">{me.name}</span>
+            <BankTotal amount={me.bank.reduce((n, card) => n + card.value, 0)} />
           </div>
           <div
             style={{

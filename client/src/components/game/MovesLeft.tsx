@@ -1,3 +1,4 @@
+import { Layers } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { fmt } from "../../i18n/format";
 
@@ -8,7 +9,6 @@ export function MovesLeft({ limit, played }: { limit: number; played: number }) 
     n: left,
     moves: left === 1 ? t.common.move : t.common.moves,
   });
-  const [before, after] = label.split(String(left));
   return (
     <span
       role="status"
@@ -16,9 +16,8 @@ export function MovesLeft({ limit, played }: { limit: number; played: number }) 
       title={label}
       className="inline-flex items-center gap-1.5 align-middle text-xs font-bold tracking-normal text-amber-200"
     >
-      {before?.trim()}
+      <Layers size={18} aria-hidden />
       <strong className="text-[28px] leading-none tabular-nums">{left}</strong>
-      {after?.trim()}
     </span>
   );
 }

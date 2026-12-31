@@ -1,8 +1,9 @@
+import { ResponseBadge, BankTotal } from "./TableIndicators";
 // Chrome — TopBar, PlayerCrest, TurnPill, OpponentSeat, OpponentRail.
 // Decorative chrome that sits over the felt surface.
 
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { BookOpen, Settings, Hourglass, Eye } from "lucide-react";
+import { BookOpen, Settings, Eye } from "lucide-react";
 import { useI18n } from "../../../i18n";
 import { GoldStar } from "../../ui/GoldStar";
 
@@ -433,7 +434,7 @@ export function PlayerCrest({
             fontVariantNumeric: "tabular-nums",
           }}
         >
-          <span style={{ color: "#7adb88" }}>${money}M</span>
+          <BankTotal amount={money} />
           <span>
             <span style={{ color }}>
               {sets}/{totalSetsNeeded}
@@ -611,26 +612,7 @@ export function OpponentSeat({
           >
             {player.initial}
           </div>
-          {waiting && (
-            <div
-              style={{
-                position: "absolute",
-                top: -2,
-                right: -2,
-                width: 12,
-                height: 12,
-                borderRadius: 999,
-                background: "#e08840",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 0 4px rgba(224,136,64,0.6)",
-                animation: "pulse 1.5s ease-in-out infinite",
-              }}
-            >
-              <Hourglass style={{ width: 7, height: 7, color: "#fff" }} />
-            </div>
-          )}
+          {waiting && <span className="absolute inset-0 flex items-center justify-center"><ResponseBadge /></span>}
         </div>
         <span
           style={{
@@ -662,7 +644,7 @@ export function OpponentSeat({
             flexShrink: 0,
           }}
         >
-          ${player.money}M
+          <b className="text-[11px] text-emerald-200">${player.money}M</b>
         </span>
       </button>
     );
@@ -723,32 +705,7 @@ export function OpponentSeat({
           >
             {player.initial}
           </div>
-          {waiting && (
-            <div
-              style={{
-                position: "absolute",
-                top: -3 * scale,
-                right: -3 * scale,
-                width: 16 * scale,
-                height: 16 * scale,
-                borderRadius: 999,
-                background: "#e08840",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 0 6px rgba(224,136,64,0.6)",
-                animation: "pulse 1.5s ease-in-out infinite",
-              }}
-            >
-              <Hourglass
-                style={{
-                  width: 10 * scale,
-                  height: 10 * scale,
-                  color: "#fff",
-                }}
-              />
-            </div>
-          )}
+          {waiting && <span className="absolute inset-0 flex items-center justify-center"><ResponseBadge /></span>}
         </div>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div
@@ -774,7 +731,7 @@ export function OpponentSeat({
             <span style={{ color: player.color }}>
               {player.sets}/{player.totalSetsNeeded}
             </span>{" "}
-            · ${player.money}M · {player.handCount}c
+            · <b className="text-xs text-emerald-200">${player.money}M</b> · {player.handCount}c
           </div>
         </div>
       </div>

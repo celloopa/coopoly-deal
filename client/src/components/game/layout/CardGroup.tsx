@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, House, Hotel, X } from "lucide-react";
+import {
+  Check,
+  House,
+  Hotel,
+  Sparkles,
+  Landmark,
+  Building2,
+  X,
+} from "lucide-react";
 import { GameCard } from "../../cards/GameCard";
 import {
   CardType,
@@ -43,56 +51,58 @@ export function CardGroup({
         aria-label={title + " · " + names.join(", ")}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className={`relative flex min-w-0 max-w-[96%] flex-col items-start gap-1 rounded-lg border border-white/10 p-1.5 text-left shadow-sm cursor-zoom-in focus-visible:outline-amber-200 ${color ? "hover:z-10 hover:scale-[1.12] hover:border-amber-200/80 hover:bg-[#22221f] motion-safe:transition-transform motion-safe:duration-150" : ""}`}
+        className="relative flex max-w-full min-w-0 flex-wrap gap-1 rounded-lg border p-1 text-left shadow-sm cursor-zoom-in focus-visible:outline-amber-200"
         style={{
           backgroundImage: `linear-gradient(145deg, ${accent}50, #0002)`,
+          borderColor: complete ? "#6ee7b780" : "rgba(255,255,255,.1)",
         }}
       >
-        <span className="flex items-center gap-1 text-[11px] font-semibold leading-tight">
-          {title}
-          {complete && <Check size={13} className="text-emerald-300" />}
-        </span>
-        <span aria-hidden className="flex max-w-full flex-wrap gap-y-1">
-          {cards.map((card, i) => {
-            const wild = card.type === CardType.PropertyWildcard;
-            const strips =
-              wild && card.colors?.length ? card.colors : color ? [color] : [];
-            const Icon =
-              card.type === CardType.House
+        {complete && (
+          <Check
+            aria-hidden
+            size={18}
+            className="absolute -right-1 -top-1 rounded-full bg-emerald-300 p-0.5 text-emerald-950"
+            strokeWidth={3}
+          />
+        )}
+        {cards.map((card) => {
+          const wild = card.type === CardType.PropertyWildcard;
+          const strips =
+            wild && card.colors?.length ? card.colors : color ? [color] : [];
+          const Icon = !color
+            ? Landmark
+            : wild
+              ? Sparkles
+              : card.type === CardType.House
                 ? House
                 : card.type === CardType.Hotel
                   ? Hotel
-                  : null;
-            return (
+                  : Building2;
+          return (
+            <span
+              key={card.id}
+              aria-hidden
+              className={`flex shrink-0 flex-col overflow-hidden rounded-md border border-white/80 bg-[#fff8e6] font-black leading-none text-[#241f17] shadow-md ${complete ? "h-14 w-10 text-sm" : color ? "h-[76px] w-[54px] text-base" : "h-[54px] w-11 text-sm"}`}
+            >
               <span
-                key={card.id}
-                className={`flex w-10 shrink-0 flex-col overflow-hidden rounded border border-white/80 bg-[#fff8e6] text-[13px] font-black leading-none text-[#241f17] shadow-md ${color ? "h-14" : "h-10"}`}
-                style={{ marginInlineStart: i ? -8 : 0 }}
+                className="flex h-1/4 w-full"
+                style={{ background: `var(--m-${card.value}, #b8b8b8)` }}
               >
-                <span
-                  className="flex h-3 w-full"
-                  style={{ background: `var(--m-${card.value}, #b8b8b8)` }}
-                >
-                  {strips.map((c) => (
-                    <span
-                      key={c}
-                      className="flex-1"
-                      style={{ background: PROPERTY_COLOR_HEX[c] }}
-                    />
-                  ))}
-                </span>
-                <span className="flex flex-1 flex-col items-center justify-center gap-0.5 pe-1 tabular-nums">
-                  {wild ? (
-                    <span className="text-[11px]">Wild</span>
-                  ) : (
-                    Icon && <Icon size={12} />
-                  )}
-                  {card.value}M
-                </span>
+                {strips.map((c) => (
+                  <span
+                    key={c}
+                    className="flex-1"
+                    style={{ background: PROPERTY_COLOR_HEX[c] }}
+                  />
+                ))}
               </span>
-            );
-          })}
-        </span>
+              <span className="flex flex-1 flex-col items-center justify-center gap-1 tabular-nums">
+                <Icon size={complete || !color ? 14 : 20} />
+                {card.value}M
+              </span>
+            </span>
+          );
+        })}
       </button>
       {open &&
         createPortal(
@@ -126,7 +136,7 @@ export function CardGroup({
                 </button>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
-                {cards.map((card, i) => (
+                {cards.map((card) => (
                   <div key={card.id} className="w-[120px] text-center">
                     <GameCard
                       card={card}
@@ -134,7 +144,6 @@ export function CardGroup({
                       useSocialistTheme={soc}
                       disableHover
                     />
-                    <div className="mt-1 break-words text-xs">{names[i]}</div>
                   </div>
                 ))}
               </div>

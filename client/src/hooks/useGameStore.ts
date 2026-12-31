@@ -59,6 +59,18 @@ interface GameStore {
   reset: () => void;
 }
 
+const persistedFields = (state: GameStore) => ({
+  theme: state.theme,
+  useSocialistTheme: state.useSocialistTheme,
+  playerId: state.playerId,
+  playerName: state.playerName,
+  roomCode: state.roomCode,
+  preferredSettings: state.preferredSettings,
+  preferredIsPublic: state.preferredIsPublic,
+  tapToConfirm: state.tapToConfirm,
+  sessionStats: state.sessionStats,
+});
+
 export const useGameStore = create<GameStore>()(
   persist(
     (set) => ({
@@ -131,6 +143,19 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: "coopoly-settings",
+      version: 1,
+      migrate: (persisted, version) => {
+        const saved = persisted as ReturnType<typeof persistedFields>;
+        // Old clients saved a copy of the defaults even before hosting.
+        const previous = { ...DEFAULT_GAME_SETTINGS, turnTimer: 30 };
+        const settings = saved?.preferredSettings;
+        if (version === 0 && settings && Object.entries(previous).every(
+          ([key, value]) => settings[key as keyof GameSettings] === value
+        )) {
+          return { ...saved, preferredSettings: DEFAULT_GAME_SETTINGS };
+        }
+        return saved;
+      },
       // Migrate removed themes (e.g. "burgundy") → default on rehydrate.
       // Force socialist theme off on monopolydeal.online even if persisted.
       merge: (persisted, current) => {
@@ -143,17 +168,7 @@ export const useGameStore = create<GameStore>()(
         }
         return merged;
       },
-      partialize: (state) => ({
-        theme: state.theme,
-        useSocialistTheme: state.useSocialistTheme,
-        playerId: state.playerId,
-        playerName: state.playerName,
-        roomCode: state.roomCode,
-        preferredSettings: state.preferredSettings,
-        preferredIsPublic: state.preferredIsPublic,
-        tapToConfirm: state.tapToConfirm,
-        sessionStats: state.sessionStats,
-      }),
+      partialize: persistedFields,
     },
   ),
 );
