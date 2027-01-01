@@ -445,7 +445,12 @@ export function GameTable({
 
   const handleHandCardTap = (card: Card) => {
     const compactTap = layoutMode === "compact" && !compactMouseDown.current;
-    if ((tapToConfirm || compactTap) && armedCardId !== card.id) {
+    if (compactTap) {
+      if (!isMyTurn || turnPhase === TurnPhase.ActionPending) return;
+      setArmedCardId((prev) => (prev === card.id ? null : card.id));
+      return;
+    }
+    if (tapToConfirm && armedCardId !== card.id) {
       if (isMyTurn && turnPhase !== TurnPhase.ActionPending) {
         setArmedCardId(card.id);
       }
@@ -805,6 +810,10 @@ export function GameTable({
           >
           <GameTableCompact
             onCancelSelection={() => setArmedCardId(null)}
+            onConfirmCard={(card) => {
+              setArmedCardId(null);
+              handleCardClick(card);
+            }}
             waitingIds={waitingIds}
             paused={resumeIn > 0 || gameState.turn?.pausedTimeLeft != null}
             timeLeft={timeLeft}

@@ -625,7 +625,7 @@ export function DragPeekHand({
       const ady = Math.abs(s.dy);
       if (adx > AXIS_DECISION_PX || ady > AXIS_DECISION_PX) {
         window.clearTimeout(holdTimer.current);
-        if (ady > adx && s.dy < 0 && items[s.idx]?.draggable) {
+        if (s.dy < -AXIS_DECISION_PX && ady * 1.4 >= adx && items[s.idx]?.draggable) {
           s.kind = "lift";
           setLiftActive(true);
           const item = items[s.idx];
@@ -634,6 +634,12 @@ export function DragPeekHand({
           s.kind = "horizontal";
         }
       }
+    } else if (s.kind === "inspect" && s.dy < -18 && items[s.idx]?.draggable) {
+      setInspection(null);
+      s.kind = "lift";
+      setLiftActive(true);
+      const item = items[s.idx];
+      if (item) onTouchDragStart?.(item);
     }
 
     if (s.kind === "lift") {
@@ -663,7 +669,9 @@ export function DragPeekHand({
     const s = swipeRef.current;
     if (!s) return;
     suppressClick.current = cancelled || s.kind !== "pending";
-    if (cancelled || s.kind === "inspect" || s.kind === "lift") setHovered(peekedIdx);
+    if (cancelled || s.kind === "inspect" || s.kind === "lift" || s.kind === "pending") {
+      setHovered(peekedIdx);
+    }
     if (s.kind === "lift") {
       const t = e?.changedTouches?.[0];
       const px = t?.clientX ?? s.startX + s.dx;

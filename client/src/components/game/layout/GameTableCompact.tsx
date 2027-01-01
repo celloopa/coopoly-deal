@@ -20,7 +20,12 @@ import type {
   Card,
 } from "../../../types/game";
 import {
-  TurnPhase, CardType, PropertyColor, isSetComplete,
+  TurnPhase,
+  CardType,
+  PropertyColor,
+  isSetComplete,
+  getCardTypeLabel,
+  getPropertyName,
 } from "../../../types/game";
 import { useI18n } from "../../../i18n";
 import {
@@ -55,6 +60,7 @@ interface GameTableCompactProps {
     createNewSet?: boolean,
   ) => void;
   onCardClick: (card: Card) => void;
+  onConfirmCard?: (card: Card) => void;
   onCancelSelection?: () => void;
   onPlayAction: (payload: Record<string, unknown>) => void;
   onEndTurn: () => void;
@@ -82,6 +88,7 @@ export function GameTableCompact({
   onWildcardClick,
   onRearrangeProperty,
   onCardClick,
+  onConfirmCard,
   onCancelSelection,
   onPlayAction,
   onEndTurn,
@@ -128,6 +135,27 @@ export function GameTableCompact({
   const setHandExpanded = (open: boolean) => setHandOverride({ key: handTurnKey, open });
   const armed = isMyTurn && !responding && !needsDiscard && !draggingCard
     ? selectedCard : null;
+  const confirmCard = isMyTurn && !responding && !draggingCard ? selectedCard : null;
+  const confirmCardLabel = confirmCard
+    ? confirmCard.type === CardType.Money
+      ? `$${confirmCard.value}M`
+      : confirmCard.type === CardType.Property && confirmCard.name
+        ? getPropertyName(confirmCard.name, useSocialistTheme)
+        : getCardTypeLabel(t, confirmCard.type, useSocialistTheme)
+    : "";
+  const canBankConfirmCard = Boolean(
+    confirmCard &&
+      !needsDiscard &&
+      confirmCard.value > 0 &&
+      confirmCard.type !== CardType.Property &&
+      confirmCard.type !== CardType.PropertyWildcard,
+  );
+  const canPlayConfirmCard = Boolean(
+    confirmCard &&
+      !needsDiscard &&
+      confirmCard.type !== CardType.Money &&
+      confirmCard.type !== CardType.JustSayNo,
+  );
   const property = armed?.type === CardType.Property || armed?.type === CardType.PropertyWildcard;
   const canStartSet = property && (armed.type === CardType.PropertyWildcard ||
     !me?.properties.some(set => set.color === armed.colors?.[0] && !isSetComplete(set)));
@@ -342,6 +370,67 @@ export function GameTableCompact({
               transition={{ duration: 0.2, ease: [0.22, 0.9, 0.32, 1] }}
               className="relative border-t border-(--surface-hairline) pb-[max(0.25rem,env(safe-area-inset-bottom))]"
             >
+              {confirmCard && (
+                <div className="flex items-center gap-1.5 border-b border-(--surface-hairline) bg-black/35 px-2.5 py-1.5">
+                  <span className="min-w-0 flex-1 truncate text-xs font-bold text-(--ink-primary)">
+                    {confirmCardLabel}
+                  </span>
+                  {needsDiscard ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptic("play");
+                        onConfirmCard?.(confirmCard);
+                      }}
+                      className="shrink-0 cursor-pointer rounded-lg bg-red-500/85 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      Discard
+                    </button>
+                  ) : (
+                    <>
+                      {canPlayConfirmCard && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptic("play");
+                            onConfirmCard?.(confirmCard);
+                          }}
+                          className="shrink-0 cursor-pointer rounded-lg bg-(--accent) px-2.5 py-1 text-xs font-extrabold text-[#1a1208]"
+                        >
+                          {confirmCard.type === CardType.Property ? "Play set" : "Play"}
+                        </button>
+                      )}
+                      {canBankConfirmCard && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptic("play");
+                            onCancelSelection?.();
+                            onPlayToBank(confirmCard.id);
+                          }}
+                          className={`shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold ${
+                            canPlayConfirmCard
+                              ? "border border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                              : "bg-(--accent) font-extrabold text-[#1a1208]"
+                          }`}
+                        >
+                          Bank ${confirmCard.value}M
+                        </button>
+                      )}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic("micro");
+                      onCancelSelection?.();
+                    }}
+                    className="shrink-0 cursor-pointer rounded-lg border border-(--surface-hairline) bg-(--surface-inset) px-2 py-1 text-xs font-semibold text-(--ink-secondary)"
+                  >
+                    Put back
+                  </button>
+                </div>
+              )}
               <CardHand
                 cards={me.hand ?? []}
                 onCardClick={(card) => {
