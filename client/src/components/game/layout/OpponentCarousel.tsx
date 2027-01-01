@@ -53,6 +53,8 @@ export function toSeatPlayer(
       !!gameState.turn?.playerId && player.id === gameState.turn.playerId,
     isWaitingForAction: isPlayerWaitingForAction(gameState, player.id),
     connected: player.connected,
+    online: !player.isBot && player.connected,
+    resigned: Boolean(player.resigned),
   };
 }
 

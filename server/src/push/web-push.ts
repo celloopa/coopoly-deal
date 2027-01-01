@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { GamePhase, TurnPhase, type GameState } from "../models/types.ts";
+import { GamePhase, TurnPhase, type AsyncWaitEntry, type GameState } from "../models/types.ts";
 
 export const NUDGE_COOLDOWN_MS = 15 * 60 * 1000;
 export interface PushSubscription {
@@ -13,6 +13,8 @@ interface WaitingTarget {
   reason: "turn" | "action" | "wildcard";
   title: string;
   body: string;
+  url?: string;
+  tag?: string;
 }
 type Sender = (subscription: PushSubscription, payload: string) => Promise<unknown>;
 
@@ -95,6 +97,7 @@ export class PushService {
   private readonly subscriptions: Record<string, PushSubscription[]>;
   private readonly waiting = new Map<string, Map<string, string>>();
   private readonly nudgedAt = new Map<string, number>();
+  private readonly lastNotifiedAt = new Map<string, number>();
   private readonly readyNotified = new Map<string, string>();
   private readonly vapid?: Vapid;
   private readonly path: string;
@@ -138,6 +141,10 @@ export class PushService {
   pruneRoom(room: string) {
     this.waiting.delete(room);
     this.nudgedAt.delete(room);
+    this.readyNotified.delete(room);
+    for (const key of this.lastNotifiedAt.keys()) {
+      if (key.startsWith(room + ":")) this.lastNotifiedAt.delete(key);
+    }
     let changed = false;
     for (const key of Object.keys(this.subscriptions)) {
       if (key.startsWith(room + ":")) {
@@ -150,7 +157,12 @@ export class PushService {
 
   private async deliver(roomCode: string, target: WaitingTarget) {
     if (!this.isEnabled()) return 0;
-    const payload = JSON.stringify({ roomCode, ...target });
+    const payload = JSON.stringify({
+      roomCode,
+      ...target,
+      url: target.url ?? `/game/${roomCode}`,
+      tag: target.tag ?? `deal-${roomCode}-${target.reason}`,
+    });
     const subscriptions = this.subscriptions[`${roomCode}:${target.playerId}`] ?? [];
     const sent = await Promise.all(subscriptions.map(async sub => {
       try {
@@ -168,7 +180,29 @@ export class PushService {
         return false;
       }
     }));
-    return sent.filter(Boolean).length;
+    const count = sent.filter(Boolean).length;
+    if (count > 0) {
+      this.lastNotifiedAt.set(`${roomCode}:${target.playerId}`, Date.now());
+    }
+    return count;
+  }
+
+  getAsyncWaitStatus(game: GameState): AsyncWaitEntry[] {
+    if (!game.settings.asyncMode || game.phase !== GamePhase.Playing) return [];
+    const targets = getWaitingTargets(game);
+    const nudgedAt = this.nudgedAt.get(game.id) ?? null;
+    return targets.map((target) => {
+      const player = game.players.find((p) => p.id === target.playerId);
+      const key = `${game.id}:${target.playerId}`;
+      return {
+        playerId: target.playerId,
+        playerName: player?.name ?? "Player",
+        reason: target.reason,
+        subscribed: (this.subscriptions[key]?.length ?? 0) > 0,
+        notifiedAt: this.lastNotifiedAt.get(key) ?? null,
+        nudgedAt,
+      };
+    });
   }
 
   waitingKey(game: GameState, targets = getWaitingTargets(game)) {
@@ -193,12 +227,19 @@ export class PushService {
   async notifyStateTransition(game: GameState, prevKey = this.waiting.get(game.id)) {
     const targets = getWaitingTargets(game);
     const next = this.waitingKey(game, targets);
-    // Record before starting delivery so concurrent broadcasts cannot race.
     this.waiting.set(game.id, next);
+    const activeIds = new Set(targets.map((t) => t.playerId));
+    for (const player of game.players) {
+      const key = `${game.id}:${player.id}`;
+      if (!activeIds.has(player.id) || prevKey?.get(player.id) !== next.get(player.id)) {
+        this.lastNotifiedAt.delete(key);
+      }
+    }
     const changed = targets.filter(({ playerId }) =>
       prevKey?.get(playerId) !== next.get(playerId) &&
       !game.players.find(p => p.id === playerId)?.connected);
-    await Promise.all(changed.map(target => this.deliver(game.id, target)));
+    const counts = await Promise.all(changed.map(target => this.deliver(game.id, target)));
+    return counts.reduce((sum, n) => sum + n, 0);
   }
 
   async notifyHostAllReady(game: GameState) {

@@ -248,10 +248,20 @@ export type TurnEvent = { actor: string } & (
   | { kind: "no" | "counter" | "accepted" | "blocked" }
 );
 
+export interface AsyncWaitEntry {
+  playerId: string;
+  playerName: string;
+  reason: "turn" | "action" | "wildcard";
+  subscribed: boolean;
+  notifiedAt: number | null;
+  nudgedAt: number | null;
+}
+
 export interface ClientGameState {
   lastCompletedAction?: { sourcePlayerId: string; sequence: number };
   openingRolls?: { player: string; value: number }[][];
   turnHistory?: { player: string; events: TurnEvent[] }[];
+  asyncWaitStatus?: AsyncWaitEntry[];
   id: string;
   players: ClientPlayer[];
   deckCount: number;

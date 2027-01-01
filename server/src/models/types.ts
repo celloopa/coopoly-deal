@@ -294,14 +294,20 @@ export interface PublicRoomSummary {
   >;
 }
 
+export interface AsyncWaitEntry {
+  playerId: string;
+  playerName: string;
+  reason: "turn" | "action" | "wildcard";
+  subscribed: boolean;
+  notifiedAt: number | null;
+  nudgedAt: number | null;
+}
+
 export type ClientGameState = Omit<GameState, "deck" | "players"> & {
   deckCount: number;
   players: ClientPlayer[];
-  // Server clock at the moment this snapshot was built. turn.expiresAt is a
-  // server timestamp, so a client whose clock disagrees (a drifted container
-  // or device clock) can't compare it to its own Date.now(). Pairing the two
-  // lets the client work out how much time is actually left.
   serverNow: number;
+  asyncWaitStatus?: AsyncWaitEntry[];
 };
 
 export interface ClientPlayer {
@@ -320,12 +326,14 @@ export interface ClientPlayer {
 export function toClientState(
   state: GameState,
   forPlayerId: string,
+  asyncWaitStatus?: AsyncWaitEntry[],
 ): ClientGameState {
   const { deck, players, ...rest } = state;
   return {
     ...rest,
     deckCount: deck.length,
     serverNow: Date.now(),
+    ...(asyncWaitStatus?.length ? { asyncWaitStatus } : {}),
     players: players.map((p) => ({
       id: p.id,
       name: p.name,

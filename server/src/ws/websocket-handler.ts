@@ -132,25 +132,27 @@ export function createWebSocketHandlers(
     }
   }
 
-  function sendStateToAll(roomCode: string): void {
+  function sendStateToAll(roomCode: string, notifyPush = true): void {
     const game = roomManager.getRoom(roomCode);
     if (!game) return;
+    const waitStatus = game.settings.asyncMode && game.phase === GamePhase.Playing
+      ? pushService.getAsyncWaitStatus(game)
+      : undefined;
     for (const player of game.players) {
       const sock = playerSockets.get(player.id);
       if (sock) {
         send(sock, {
           type: "GAME_STATE_UPDATE",
-          payload: { state: toClientState(game, player.id) },
+          payload: { state: toClientState(game, player.id, waitStatus) },
         });
       }
     }
 
     const spectators = spectatorSockets.get(roomCode);
     if (spectators?.size) {
-      // An empty player id matches nobody, so no hand is ever revealed.
       const json = JSON.stringify({
         type: "GAME_STATE_UPDATE",
-        payload: { state: toClientState(game, "") },
+        payload: { state: toClientState(game, "", waitStatus) },
       });
       for (const sock of spectators) {
         sock.send(json);
@@ -158,7 +160,11 @@ export function createWebSocketHandlers(
     }
 
     roomManager.persistRoomIfAsync(roomCode);
-    void pushService.notifyStateTransition(game).catch(err => console.error("[push]", err));
+    if (notifyPush) {
+      void pushService.notifyStateTransition(game).then((delivered) => {
+        if (delivered > 0) sendStateToAll(roomCode, false);
+      }).catch(err => console.error("[push]", err));
+    }
     broadcastPublicRoomsIfChanged();
   }
 
@@ -552,7 +558,7 @@ export function createWebSocketHandlers(
     game.lastActivityAt = Date.now();
     if (!maybeAutoStartWhenReady(roomCode)) {
       sendStateToAll(roomCode);
-      void push.notifyHostAllReady(game);
+      void pushService.notifyHostAllReady(game).catch(err => console.error("[push]", err));
     }
   }
 
@@ -734,7 +740,7 @@ export function createWebSocketHandlers(
     });
     if (!maybeAutoStartWhenReady(roomCode)) {
       sendStateToAll(roomCode);
-      void push.notifyHostAllReady(game);
+      void pushService.notifyHostAllReady(game).catch(err => console.error("[push]", err));
     }
   }
 
@@ -970,7 +976,7 @@ export function createWebSocketHandlers(
     if (wasAsync && !game.settings.asyncMode) roomManager.persist();
     if (!maybeAutoStartWhenReady(roomCode)) {
       sendStateToAll(roomCode);
-      void push.notifyHostAllReady(game);
+      void pushService.notifyHostAllReady(game).catch(err => console.error("[push]", err));
     }
   }
 
@@ -1066,6 +1072,7 @@ export function createWebSocketHandlers(
     if (!by) throw new Error("Player not found");
     const result = await pushService.nudge(game, playerId);
     send(ws, { type: "NUDGED", payload: { by, ...result } });
+    sendStateToAll(roomCode, false);
   }
 
   function handleResign(ws: GameWebSocket): void {

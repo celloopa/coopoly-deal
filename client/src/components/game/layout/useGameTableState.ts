@@ -68,7 +68,12 @@ export function useGameTableState(
   const { opponents, activeOppId, setActiveOppId, activeOpp, ordered } =
     useActiveOpponent(gameState, playerId);
   const [selection, setSelection] = useState<string[]>([]);
-  const liveIds = new Set(opponents.filter(p => p.connected).map(p => p.id));
+  const asyncMode = Boolean(gameState.settings.asyncMode);
+  const liveIds = new Set(
+    opponents
+      .filter((p) => (asyncMode ? !p.resigned : p.connected))
+      .map((p) => p.id),
+  );
   function normalize(ids: string[]) {
     const live = ids.filter(id => liveIds.has(id));
     return live.length === liveIds.size ? [] : live;
@@ -129,8 +134,12 @@ export function useGameTableState(
 
   return {
     me,
-    myPosition: ordered.findIndex(p => p.id === playerId && p.connected),
-    nextId: ordered[1]?.connected ? ordered[1].id : undefined,
+    myPosition: ordered.findIndex(
+      (p) => p.id === playerId && (asyncMode ? !p.resigned : p.connected),
+    ),
+    nextId: ordered[1] && (asyncMode ? !ordered[1].resigned : ordered[1].connected)
+      ? ordered[1].id
+      : undefined,
     opponents,
     selectedOppIds,
     visibleOpponents,

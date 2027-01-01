@@ -549,19 +549,11 @@ export interface OpponentSeatPlayer {
   totalSetsNeeded: number;
   money: number;
   handCount: number;
-  /** Whether this player is currently on their turn. Drives the gold
-   *  glow on the chip — was previously tied to "active in carousel",
-   *  which produced an always-on glow on whichever chip you happened
-   *  to be looking at. */
   isCurrentTurn?: boolean;
-  /** Whether we're waiting for this player to respond to an action. */
   isWaitingForAction?: boolean;
-  /**
-   * False only while a seat restored after a server restart is waiting to be
-   * reclaimed — a player who actually drops out is removed from the game, not
-   * shown greyed out.
-   */
   connected?: boolean;
+  online?: boolean;
+  resigned?: boolean;
 }
 
 interface OpponentSeatProps {
@@ -569,6 +561,7 @@ interface OpponentSeatProps {
   isSelected: boolean;
   isAllSelected: boolean;
   compact?: boolean;
+  asyncMode?: boolean;
   onClick: () => void;
 }
 
@@ -577,9 +570,13 @@ export function OpponentSeat({
   isSelected,
   isAllSelected,
   compact = false,
+  asyncMode = false,
   onClick,
 }: OpponentSeatProps) {
-  const away = player.connected === false;
+  const away = asyncMode ? Boolean(player.resigned) : player.connected === false;
+  const activeOnline = Boolean(
+    asyncMode && player.online && (player.isCurrentTurn || player.isWaitingForAction),
+  );
   const size = compact ? 22 : 25;
   return (
     <button
@@ -587,6 +584,13 @@ export function OpponentSeat({
       data-opp-id={player.id}
       aria-pressed={isSelected}
       disabled={away}
+      title={
+        activeOnline
+          ? `${player.name} — online & actively moving`
+          : asyncMode && player.online
+            ? `${player.name} — online`
+            : undefined
+      }
       onClick={onClick}
       className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full whitespace-nowrap transition-colors disabled:cursor-default"
       style={{
@@ -616,6 +620,14 @@ export function OpponentSeat({
         {player.isWaitingForAction && (
           <span className="absolute inset-0 grid place-items-center"><ResponseBadge /></span>
         )}
+        {asyncMode && player.online && (
+          <span
+            aria-label={activeOnline ? "Online and moving" : "Online"}
+            className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border border-[#0b1912] bg-emerald-400 ${
+              activeOnline ? "motion-safe:animate-pulse" : ""
+            }`}
+          />
+        )}
       </span>
       <span className={compact ? "max-w-14 truncate text-[11px] font-semibold" : "max-w-28 truncate text-[13px] font-bold"}>
         {player.name}
@@ -634,6 +646,7 @@ interface OpponentRailProps {
   onSelect: (id: string) => void;
   leadingAction?: ReactNode;
   compact?: boolean;
+  asyncMode?: boolean;
 }
 
 export function OpponentRail({
@@ -645,6 +658,7 @@ export function OpponentRail({
   onSelect,
   leadingAction,
   compact = false,
+  asyncMode = false,
 }: OpponentRailProps) {
   const { t } = useI18n();
   const rail = useRef<HTMLDivElement>(null);
@@ -688,6 +702,7 @@ export function OpponentRail({
       isSelected={selectedOppIds.includes(p.id)}
       isAllSelected={isAllSelected}
       compact={compact}
+      asyncMode={asyncMode}
       onClick={() => onSelect(p.id)}
     />
   ));

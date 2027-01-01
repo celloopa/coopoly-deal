@@ -159,6 +159,7 @@ export function GameTableDesktop({
           isAllSelected={isAllSelected}
           onSelectAll={selectAll}
           onSelect={togglePlayer}
+          asyncMode={gameState.settings.asyncMode}
         />
       </div>
 
@@ -166,6 +167,7 @@ export function GameTableDesktop({
         <div data-table-panel className={`flex-1 min-h-0 flex flex-col px-1.5 overflow-hidden ${tight ? "py-0.5" : "pb-1.5 pt-1"}`}>
           <OpponentView desktop players={opponents} waitingIds={waitingIds}>
             <OpponentTables lanes
+              asyncMode={gameState.settings.asyncMode}
               players={visibleOpponents}
               waitingIds={waitingIds}
               nextId={nextId}

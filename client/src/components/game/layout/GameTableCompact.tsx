@@ -209,6 +209,7 @@ export function GameTableCompact({
           </button>
         ) : undefined}
         compact
+        asyncMode={gameState.settings.asyncMode}
       />
 
       {/* 2. Opponent tables */}
@@ -232,6 +233,7 @@ export function GameTableCompact({
         >
           <OpponentTables
             horizontal
+            asyncMode={gameState.settings.asyncMode}
             players={visibleOpponents}
             waitingIds={waitingIds}
             nextId={nextId}
@@ -250,7 +252,18 @@ export function GameTableCompact({
             {isMyTurn ? (
               <MovesLeft limit={gameState.settings.movesPerTurn} played={cardsPlayed} />
             ) : (
-              <span className="max-w-24 truncate text-sm font-semibold text-(--ink-primary)">{currentTurnPlayer?.name}</span>
+              <span className="flex max-w-32 items-center gap-1.5 text-sm font-semibold text-(--ink-primary)">
+                {gameState.settings.asyncMode &&
+                  currentTurnPlayer &&
+                  !currentTurnPlayer.isBot &&
+                  currentTurnPlayer.connected && (
+                    <span
+                      title="Online — actively moving"
+                      className="size-2 shrink-0 rounded-full bg-emerald-400 motion-safe:animate-pulse"
+                    />
+                  )}
+                <span className="truncate">{currentTurnPlayer?.name}</span>
+              </span>
             )}
             <TurnClock seconds={timeLeft} paused={paused} />
           </div>

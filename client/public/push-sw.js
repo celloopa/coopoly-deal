@@ -8,14 +8,15 @@ self.addEventListener("push", (event) => {
   } catch {
     payload = event.data?.text();
   }
-  const { title, body, url, tag } = payload ?? {};
+  const { title, body, url, tag, roomCode } = payload ?? {};
+  const targetUrl = url || (roomCode ? `/game/${roomCode}` : "/");
   event.waitUntil(self.registration.showNotification(title || "Deal", {
     body: body || (typeof payload === "string" && payload) || "Your game is waiting.",
     icon: "/pwa-192x192.png",
     badge: "/pwa-192x192.png",
-    tag: tag || url || "deal-turn",
+    tag: tag || targetUrl || "deal-turn",
     renotify: true,
-    data: { url: url || "/" },
+    data: { url: targetUrl },
   }));
 });
 
@@ -25,7 +26,17 @@ self.addEventListener("notificationclick", (event) => {
     const target = new URL(event.notification.data?.url || "/", self.location.origin);
     const url = target.origin === self.location.origin ? target.href : self.location.origin + "/";
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const match = windows.find((client) => client.url === url);
-    return match ? match.focus() : self.clients.openWindow(url);
+    const exact = windows.find((client) => client.url === url);
+    if (exact) return exact.focus();
+    const sameOrigin = windows.find((client) => client.url.startsWith(self.location.origin));
+    if (sameOrigin && "navigate" in sameOrigin) {
+      try {
+        await sameOrigin.navigate(url);
+        return sameOrigin.focus();
+      } catch {
+        return self.clients.openWindow(url);
+      }
+    }
+    return self.clients.openWindow(url);
   })());
 });

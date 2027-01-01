@@ -32,7 +32,8 @@ import {
 interface Props {
   lanes?: boolean;
   horizontal?: boolean;
-  players: Pick<ClientPlayer, "id" | "name" | "properties" | "bank">[];
+  asyncMode?: boolean;
+  players: Pick<ClientPlayer, "id" | "name" | "properties" | "bank" | "connected" | "isBot">[];
   nextId?: string;
   waitingIds?: string[];
   highlight?: string | null;
@@ -98,6 +99,7 @@ function opponentLaneWidth(
 export function OpponentTables({
   lanes,
   horizontal,
+  asyncMode,
   players,
   highlight,
   nextId,
@@ -261,6 +263,25 @@ export function OpponentTables({
                   }
                 />
                 <span className="truncate">{p.name}</span>
+                {asyncMode && !p.isBot && p.connected && (
+                  <span
+                    title={
+                      highlight === p.id || waitingIds?.includes(p.id)
+                        ? "Online — actively moving"
+                        : "Online now"
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300"
+                  >
+                    <span
+                      className={`size-1.5 rounded-full bg-emerald-400 ${
+                        highlight === p.id || waitingIds?.includes(p.id)
+                          ? "motion-safe:animate-pulse"
+                          : ""
+                      }`}
+                    />
+                    {highlight === p.id || waitingIds?.includes(p.id) ? "Moving" : "Online"}
+                  </span>
+                )}
                 {waitingIds?.includes(p.id) ? (
                   <ResponseBadge />
                 ) : (

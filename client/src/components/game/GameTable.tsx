@@ -1,5 +1,6 @@
 import { BellRing } from "lucide-react";
 import { CopyRoomLinkButton } from "../lobby/CopyRoomLinkButton";
+import { AsyncWaitingPopup } from "./AsyncWaitingPopup";
 import type { TurnAlerts } from "../../hooks/usePushNotifications";
 import { GameRulesModal } from "../common/GameRulesModal";
 import { turnOrder } from "./layout/turnOrder";
@@ -125,6 +126,7 @@ export function GameTable({
   const { modal, open: openModal, close: closeModal } = useModalParam();
   const showSettings = modal === "settings";
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [dismissedWaitKey, setDismissedWaitKey] = useState<string | null>(null);
   const [showDevTools, setShowDevTools] = useState(false);
   const [shakingCardId, setShakingCardId] = useState<string | null>(null);
   const [wildcardFlipData, setWildcardFlipData] = useState<{
@@ -231,6 +233,24 @@ export function GameTable({
     gameState.turn?.pendingWildcardAssignments?.[0] ||
     gameState.turn?.pendingWildcardAssignment;
   const hasResigned = me?.resigned ?? (!gameState.settings.asyncMode && me?.connected === false);
+  const myPendingWildcard = Boolean(
+    pendingWildcardAssignment && pendingWildcardAssignment.playerId === playerId,
+  );
+  const asyncWaitKey = gameState.settings.asyncMode
+    ? `${gameState.turn?.playerId ?? ""}:${gameState.turn?.phase ?? ""}:${waitingIds.join(",")}:${gameState.turnHistory?.length ?? 0}`
+    : "";
+  const showAsyncWaitPopup = Boolean(
+    gameState.settings.asyncMode &&
+      gameState.phase === GamePhase.Playing &&
+      !isSpectating &&
+      !hasResigned &&
+      !isMyTurn &&
+      !pendingAction &&
+      !myPendingWildcard &&
+      !selectedCard &&
+      !modal &&
+      dismissedWaitKey !== asyncWaitKey,
+  );
   const activeAlerts = hasResigned || isSpectating ? undefined : alerts;
   const waitingOnOthers = waitingIds.length ? waitingIds.some(id => id !== playerId) : !isMyTurn;
   const nudge = activeAlerts && waitingOnOthers && onNudge ? (
@@ -652,6 +672,15 @@ export function GameTable({
       )}
       <TableFeedback gameState={gameState} playerId={playerId} />
       <OpeningRoll key={gameState.startedAt} game={gameState} playerId={playerId} />
+      {showAsyncWaitPopup && (
+        <AsyncWaitingPopup
+          gameState={gameState}
+          playerId={playerId}
+          alerts={activeAlerts}
+          onNudge={onNudge}
+          onDismiss={() => setDismissedWaitKey(asyncWaitKey)}
+        />
+      )}
       <TopBar
         alerts={activeAlerts}
         nudge={nudge}
