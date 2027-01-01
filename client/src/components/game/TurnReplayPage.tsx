@@ -5,7 +5,7 @@ import { useSoundManager, type SoundEffect } from "../../hooks/useSoundManager";
 import { useI18n } from "../../i18n";
 import { getCardTypeLabel, getPropertyColorLabel, PROPERTY_COLOR_HEX, SET_SIZE, type TurnEvent } from "../../types/game";
 import {
-  decodeTurnReplay, describeReplayEvent, encodeTurnReplay, renderTurnReceiptPng,
+  buildDramaVerdict, decodeTurnReplay, describeReplayEvent, encodeTurnReplay, renderTurnReceiptPng,
   replayAction, replayTone, shareTurnReceiptPng, type TurnReplayPayload,
 } from "../../utils/turn-replay";
 
@@ -111,12 +111,16 @@ function Theater({ payload: p }: { payload: TurnReplayPayload }) {
   }
 
   const tone = replayTone(active);
+  const verdict = buildDramaVerdict(p);
   const targets = "targets" in active ? active.targets : undefined;
   return (
     <div className="mx-auto max-w-2xl space-y-5 py-6 [overflow-wrap:anywhere]">
       <header className="text-center">
-        <span className="inline-block rounded border-2 border-amber-300 px-3 py-1 text-xs font-black tracking-[0.18em] text-amber-300">{p.headline}</span>
-        <h1 className="mt-3 text-3xl font-bold">Turn {p.turn} · {p.player}</h1>
+        <span className={`inline-block rounded border-2 px-3 py-1 text-xs font-black tracking-[0.18em] ${verdict.accent === "steal" ? "border-rose-300 text-rose-200" : "border-amber-300 text-amber-300"}`}>
+          {verdict.badge}
+        </span>
+        <h1 className="mt-3 text-2xl font-extrabold leading-snug text-amber-50 sm:text-3xl">{verdict.quip}</h1>
+        <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-amber-200/70">Turn {p.turn} · {p.player}</p>
       </header>
       <section className="overflow-hidden rounded-2xl border border-amber-200/25 bg-black/20 shadow-xl">
         <div className="h-1 bg-black/30">

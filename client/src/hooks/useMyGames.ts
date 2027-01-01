@@ -41,10 +41,11 @@ export function forgetRoom(roomCode: string) {
   save(seats().filter(s => s.roomCode !== roomCode));
 }
 
-export function useMyGames() {
+export function useMyGames(playerName?: string) {
   const [games, setGames] = useState<MyGameSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const pending = useRef<AbortController | null>(null);
+  const trimmedName = playerName?.trim() || "";
   const refresh = useCallback(async () => {
     pending.current?.abort();
     const controller = new AbortController();
@@ -52,7 +53,7 @@ export function useMyGames() {
     const saved = seats();
     setLoading(true);
     try {
-      if (!saved.length) {
+      if (!saved.length && !trimmedName) {
         setGames([]);
         return;
       }
@@ -60,33 +61,37 @@ export function useMyGames() {
         method: "POST",
         signal: controller.signal,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entries: saved.map(({ roomCode, playerId, playerName }) =>
-          ({ roomCode, playerId, playerName })) }),
+        body: JSON.stringify({
+          entries: saved.map(({ roomCode, playerId, playerName: pn }) =>
+            ({ roomCode, playerId, playerName: pn })),
+          playerName: trimmedName || undefined,
+        }),
       });
       if (!response.ok) return;
-      const { games }: { games: MyGameSummary[] } = await response.json();
-      if (controller.signal.aborted || !Array.isArray(games)) return;
+      const { games: nextGames }: { games: MyGameSummary[] } = await response.json();
+      if (controller.signal.aborted || !Array.isArray(nextGames)) return;
       const current = seats();
       const retained = current.filter(s => Date.now() - s.savedAt < 120_000 ||
         !saved.some(old => old.roomCode === s.roomCode && old.savedAt === s.savedAt) ||
-        games.some(game => game.roomCode === s.roomCode));
+        nextGames.some(game => game.roomCode === s.roomCode));
       if (retained.length !== current.length) save(retained);
-      setGames(games.filter(game => retained.some(s => s.roomCode === game.roomCode)));
+      setGames(nextGames);
     } catch {
-      // Keep the last successful list while offline.
+      setLoading(false);
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [trimmedName]);
 
   useEffect(() => {
     const update = () => {
       if (!document.hidden) void refresh();
     };
-    update();
+    const timer = window.setTimeout(update, 180);
     window.addEventListener("focus", update);
     document.addEventListener("visibilitychange", update);
     return () => {
+      window.clearTimeout(timer);
       pending.current?.abort();
       window.removeEventListener("focus", update);
       document.removeEventListener("visibilitychange", update);

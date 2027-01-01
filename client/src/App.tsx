@@ -22,6 +22,7 @@ import { GameTable } from "./components/game/GameTable";
 import { TurnReplayPage } from "./components/game/TurnReplayPage";
 import { CardTestScreen } from "./components/dev/CardTestScreen";
 import { MaintenanceBanner } from "./components/common/MaintenanceBanner";
+import { PullToRefresh } from "./components/common/PullToRefresh";
 import { initAnalytics, trackCta, trackPageView } from "./utils/analytics";
 import {
   GamePhase,
@@ -57,11 +58,14 @@ export default function App() {
   }, [location.pathname]);
 
   return (
-    <Routes>
-      <Route path="/test/cards" element={<CardTestScreen />} />
-      <Route path="/replay" element={<TurnReplayPage />} />
-      <Route path="*" element={<AppMain />} />
-    </Routes>
+    <>
+      <PullToRefresh />
+      <Routes>
+        <Route path="/test/cards" element={<CardTestScreen />} />
+        <Route path="/replay" element={<TurnReplayPage />} />
+        <Route path="*" element={<AppMain />} />
+      </Routes>
+    </>
   );
 }
 

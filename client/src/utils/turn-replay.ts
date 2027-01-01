@@ -1,6 +1,6 @@
 import type { Translations } from "../i18n";
 import {
-  CardType, PropertyColor, PROPERTY_COLOR_HEX, SET_SIZE, calculateRent,
+  CardType, PropertyColor, calculateRent,
   getCardTypeLabel, getPropertyColorLabel, isSetComplete,
   type ClientGameState, type TurnEvent,
 } from "../types/game.ts";
@@ -202,6 +202,133 @@ export function describeReplayEvent(e: TurnEvent, t: Translations, theme: boolea
   }
 }
 
+export interface DramaVerdict {
+  badge: string;
+  quip: string;
+  detail: string;
+  accent: "steal" | "clash" | "charge" | "normal";
+}
+
+function colorName(c?: PropertyColor): string {
+  if (!c || c === PropertyColor.Unassigned) return "";
+  return c.replace(/([A-Z])/g, " $1").replace(/^./, s => s.toUpperCase());
+}
+
+export function buildDramaVerdict(payload: TurnReplayPayload): DramaVerdict {
+  const { events, player, turn } = payload;
+  const blocked = events.find(e => e.kind === "blocked");
+  const counter = events.find(e => e.kind === "counter");
+  const totalPaid = events.reduce((sum, e) => sum + (e.kind === "paid" ? e.amount : 0), 0);
+
+  const dealBreaker = events.find(e => e.kind === "play" && e.card === CardType.DealBreaker);
+  if (dealBreaker && dealBreaker.kind === "play") {
+    const target = dealBreaker.targets?.[0] ?? "the table";
+    const col = colorName(dealBreaker.color);
+    if (blocked) {
+      return {
+        badge: "DENIED",
+        quip: `${blocked.actor} shut down ${dealBreaker.actor}'s Deal Breaker`,
+        detail: `${blocked.actor} played Just Say No and saved their ${col ? col + " " : ""}set`,
+        accent: "clash",
+      };
+    }
+    return {
+      badge: "DEAL BREAKER",
+      quip: `${dealBreaker.actor} financially stabbed ${target} in the back... that's rough dude`,
+      detail: `Stole ${target}'s complete ${col ? col + " " : ""}set${counter ? " after winning a Just Say No war" : ""}`,
+      accent: "steal",
+    };
+  }
+
+  const slyDeal = events.find(e => e.kind === "play" && e.card === CardType.SlyDeal);
+  if (slyDeal && slyDeal.kind === "play") {
+    const target = slyDeal.targets?.[0] ?? "someone";
+    if (blocked) {
+      return {
+        badge: "DENIED",
+        quip: `${blocked.actor} caught ${slyDeal.actor} trying a Sly Deal`,
+        detail: `${blocked.actor} blocked the steal with Just Say No`,
+        accent: "clash",
+      };
+    }
+    return {
+      badge: "SLY DEAL",
+      quip: `${slyDeal.actor} financially stabbed ${target} in the back... watch your cards`,
+      detail: `Snatched a property straight off ${target}'s board${counter ? " through a Just Say No counter" : ""}`,
+      accent: "steal",
+    };
+  }
+
+  const forceDeal = events.find(e => e.kind === "play" && e.card === CardType.ForceDeal);
+  if (forceDeal && forceDeal.kind === "play") {
+    const target = forceDeal.targets?.[0] ?? "someone";
+    if (blocked) {
+      return {
+        badge: "DENIED",
+        quip: `${blocked.actor} rejected ${forceDeal.actor}'s shady Force Deal`,
+        detail: `Shut down the forced swap with Just Say No`,
+        accent: "clash",
+      };
+    }
+    return {
+      badge: "FORCE DEAL",
+      quip: `${forceDeal.actor} forced a shady trade on ${target}... never trust them`,
+      detail: `Swapped properties against ${target}'s will${counter ? " after countering Just Say No" : ""}`,
+      accent: "steal",
+    };
+  }
+
+  if (counter) {
+    return {
+      badge: "COLD BLOODED",
+      quip: `${counter.actor} hit the table with a Just Say No counter... brutal`,
+      detail: totalPaid ? `Still walked away with $${totalPaid}M` : "Pushed the play right through the defense",
+      accent: "clash",
+    };
+  }
+
+  const rent = events.find(e => e.kind === "rent");
+  if (rent && rent.kind === "rent" && (rent.amount >= 5 || totalPaid >= 5)) {
+    const targetLabel = rent.targets.length === 1 ? rent.targets[0] : "the whole table";
+    const col = colorName(rent.color);
+    return {
+      badge: "RENT TAX",
+      quip: `${rent.actor} just drained ${targetLabel} for $${totalPaid || rent.amount}M... that's rough dude`,
+      detail: `Charged $${rent.amount}M rent on ${col || "properties"}${rent.targets.length > 1 ? " each" : ""}`,
+      accent: "charge",
+    };
+  }
+
+  const debt = events.find(e => e.kind === "play" && e.card === CardType.DebtCollector);
+  if (debt && debt.kind === "play") {
+    const target = debt.targets?.[0] ?? "someone";
+    return {
+      badge: "DEBT COLLECTOR",
+      quip: blocked
+        ? `${blocked.actor} refused ${debt.actor}'s $5M Debt Collector`
+        : `${debt.actor} shook down ${target} for $5M... brutal`,
+      detail: blocked ? "Blocked with Just Say No" : `Collected $${totalPaid || 5}M straight from ${target}`,
+      accent: blocked ? "clash" : "charge",
+    };
+  }
+
+  if (blocked) {
+    return {
+      badge: "DENIED",
+      quip: `${blocked.actor} shut ${player} down with Just Say No`,
+      detail: `Blocked the play cold on Turn ${turn}`,
+      accent: "clash",
+    };
+  }
+
+  return {
+    badge: `TURN ${turn}`,
+    quip: `${player} quietly cooked on Turn ${turn}`,
+    detail: totalPaid ? `Collected $${totalPaid}M on the turn` : `${events.length} move${events.length === 1 ? "" : "s"} played`,
+    accent: "normal",
+  };
+}
+
 export async function renderTurnReceiptPng(
   payload: TurnReplayPayload, describe: (e: TurnEvent) => string,
 ): Promise<Blob> {
@@ -209,59 +336,91 @@ export async function renderTurnReceiptPng(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas unavailable");
   const ctx = context;
-  const gold = "#f0c14a", ivory = "#fff7dd";
+  const gold = "#f0c14a", ivory = "#fff7dd", coral = "#ff8985";
+  const verdict = buildDramaVerdict(payload);
+  const badgeBg = verdict.accent === "steal" ? coral : gold;
   const font = (size: number, weight = 600) => `${weight} ${size}px system-ui, sans-serif`;
-  const rows = payload.events.map(e => {
-    const indent = ["paid", "no", "counter", "blocked", "accepted"].includes(e.kind);
-    const tone = replayTone(e);
-    return {
-      text: `${e.actor} ${describe(e)}`, x: indent ? 82 : 46,
-      ink: tone === "steal" ? "#ff8985" : tone === "normal" ? ivory : gold,
-    };
-  });
-  function layout(size: number) {
-    ctx.font = font(size);
-    return rows.map(row => {
-      const lines: string[] = [];
-      const width = 674 - row.x;
-      let line = "";
-      for (const word of row.text.split(/\s+/)) {
-        if (line && ctx.measureText(line + " " + word).width > width) {
+
+  function wrap(text: string, width: number, size: number, weight = 600): string[] {
+    ctx.font = font(size, weight);
+    const lines: string[] = [];
+    let line = "";
+    for (const word of text.split(/\s+/)) {
+      if (line && ctx.measureText(line + " " + word).width > width) {
+        lines.push(line);
+        line = "";
+      }
+      if (line) line += " ";
+      for (const char of word) {
+        if (ctx.measureText(line + char).width > width) {
           lines.push(line);
           line = "";
         }
-        if (line) line += " ";
-        for (const char of word) {
-          if (ctx.measureText(line + char).width > width) {
-            lines.push(line);
-            line = "";
-          }
-          line += char;
-        }
+        line += char;
       }
-      lines.push(line);
-      return { ...row, lines };
-    });
+    }
+    if (line) lines.push(line);
+    return lines;
   }
-  const captionHeight = payload.players.length ? 32 : 0;
-  const boardHeight = payload.players.reduce((sum, p) => sum + 40 +
-    Math.max(0, Math.ceil(p.sets.length / 8) - 1) * 32, 0);
-  let size = 24, events = layout(size);
-  const height = () => events.reduce((sum, e) => sum + e.lines.length * (size + 8) + 12, 252 + boardHeight + captionHeight);
-  while (size > 12 && height() > 1800) events = layout(size -= 2);
-  const h = Math.min(1800, height());
+
+  const quipLines = wrap(verdict.quip, 628, 30, 800);
+  const detailLines = verdict.detail ? wrap(verdict.detail, 596, 20, 600) : [];
+
+  const rows = payload.events.map(e => {
+    const indent = ["paid", "no", "counter", "blocked", "accepted"].includes(e.kind);
+    const tone = replayTone(e);
+    const routine = tone === "normal" && !indent;
+    return {
+      text: `${e.actor} ${describe(e)}`,
+      x: indent ? 82 : 46,
+      ink: tone === "steal" ? coral : tone !== "normal" ? gold : routine ? "rgba(255,247,221,0.58)" : ivory,
+      weight: routine ? 500 : 700,
+    };
+  });
+
+  let eventSize = 21;
+  let laidOut = rows.map(r => ({ ...r, lines: wrap(r.text, 674 - r.x, eventSize, r.weight) }));
+  const quipBlockH = quipLines.length * 38;
+  const calloutH = detailLines.length ? detailLines.length * 28 + 26 : 0;
+  const standingsLines = payload.players.length
+    ? wrap(
+        payload.players.map(p => {
+          const done = p.sets.filter(s => s.complete).length;
+          return `${p.name} $${p.bankTotal}M · ${done} ${done === 1 ? "set" : "sets"}`;
+        }).join("   |   "),
+        628,
+        17,
+        600,
+      )
+    : [];
+  const standingsH = standingsLines.length ? standingsLines.length * 24 + 44 : 0;
+
+  const totalHeight = () => {
+    const eventsH = laidOut.reduce((sum, e) => sum + e.lines.length * (eventSize + 8) + 10, 0);
+    return 112 + quipBlockH + (calloutH ? calloutH + 18 : 0) + 54 + eventsH + standingsH + 74;
+  };
+  while (eventSize > 13 && totalHeight() > 1600) {
+    eventSize -= 2;
+    laidOut = rows.map(r => ({ ...r, lines: wrap(r.text, 674 - r.x, eventSize, r.weight) }));
+  }
+
+  const h = Math.min(1600, totalHeight());
   canvas.width = 720 * 2;
   canvas.height = h * 2;
   ctx.scale(2, 2);
+
   const felt = ctx.createRadialGradient(360, h / 3, 0, 360, h / 3, h + 180);
   felt.addColorStop(0, "#183529");
   felt.addColorStop(0.65, "#0d1b13");
   felt.addColorStop(1, "#060f0b");
   ctx.fillStyle = felt;
   ctx.fillRect(0, 0, 720, h);
-  ctx.strokeStyle = gold;
+  ctx.strokeStyle = "rgba(240,193,74,0.6)";
+  ctx.lineWidth = 1.5;
   ctx.strokeRect(14, 14, 692, h - 28);
+
   function tear(y: number) {
+    ctx.strokeStyle = "rgba(240,193,74,0.35)";
     ctx.setLineDash([7, 7]);
     ctx.beginPath();
     ctx.moveTo(44, y);
@@ -269,60 +428,86 @@ export async function renderTurnReceiptPng(
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  ctx.fillStyle = gold;
-  ctx.font = font(23, 900);
-  ctx.fillRect(46, 42, ctx.measureText(payload.headline).width + 28, 40);
+
+  ctx.font = font(18, 900);
+  const badgeW = ctx.measureText(verdict.badge).width + 26;
+  ctx.fillStyle = badgeBg;
+  ctx.fillRect(46, 38, badgeW, 34);
   ctx.fillStyle = "#0d1b13";
-  ctx.fillText(payload.headline, 60, 70);
-  ctx.font = font(32, 800);
+  ctx.fillText(verdict.badge, 59, 61);
+
+  ctx.font = font(17, 700);
+  ctx.fillStyle = "rgba(255,247,221,0.58)";
+  const meta = `TURN ${payload.turn} · ${payload.player.toUpperCase()}`;
+  const metaW = ctx.measureText(meta).width;
+  ctx.fillText(meta, Math.max(46 + badgeW + 16, 674 - metaW), 61);
+
+  let y = 104;
+  ctx.font = font(30, 800);
   ctx.fillStyle = ivory;
-  ctx.fillText(`TURN ${payload.turn} · ${payload.player.toUpperCase()}`, 46, 126, 628);
-  tear(149);
-  let y = 164;
-  ctx.font = font(size);
-  const limit = h - 88 - captionHeight - Math.min(boardHeight, 720);
-  outer: for (const row of events) {
+  for (const line of quipLines) {
+    ctx.fillText(line, 46, y);
+    y += 38;
+  }
+
+  if (detailLines.length) {
+    y += 4;
+    ctx.fillStyle = verdict.accent === "steal" ? "rgba(255,137,133,0.12)" : "rgba(240,193,74,0.11)";
+    ctx.fillRect(46, y, 628, calloutH);
+    ctx.fillStyle = badgeBg;
+    ctx.fillRect(46, y, 5, calloutH);
+    ctx.font = font(20, 600);
+    ctx.fillStyle = verdict.accent === "steal" ? "#ffd5d2" : "#ffebb3";
+    let cy = y + 30;
+    for (const line of detailLines) {
+      ctx.fillText(line, 64, cy);
+      cy += 28;
+    }
+    y += calloutH + 18;
+  }
+
+  tear(y);
+  y += 28;
+  ctx.font = font(14, 800);
+  ctx.fillStyle = "rgba(240,193,74,0.75)";
+  ctx.fillText("PLAY BY PLAY", 46, y);
+  y += 14;
+
+  const limit = h - 68 - standingsH;
+  outer: for (const row of laidOut) {
+    ctx.font = font(eventSize, row.weight);
     ctx.fillStyle = row.ink;
     for (const line of row.lines) {
-      if (y + size + 8 > limit) {
-        ctx.fillText("…", 46, y + size);
+      if (y + eventSize + 8 > limit) {
+        ctx.fillText("…", 46, y + eventSize);
         break outer;
       }
-      if (row.x > 46) ctx.fillRect(58, y + 5, 2, size);
-      ctx.fillText(line, row.x, y + size);
-      y += size + 8;
+      if (row.x > 46) ctx.fillRect(58, y + 4, 2, eventSize);
+      ctx.fillText(line, row.x, y + eventSize);
+      y += eventSize + 8;
     }
-    y += 12;
+    y += 10;
   }
-  y = limit + 8;
-  tear(y);
-  y += 32;
-  ctx.font = font(18, 700);
-  if (captionHeight) {
-    ctx.fillStyle = gold;
-    ctx.fillText("BOARD WHEN SHARED", 46, y);
-    y += captionHeight;
-  }
-  for (const p of payload.players) {
-    if (y > h - 70) break;
-    ctx.fillStyle = ivory;
-    ctx.fillText(p.name, 46, y, 150);
-    ctx.fillStyle = gold;
-    ctx.fillText(`$${p.bankTotal}M`, 208, y, 60);
-    for (const [i, set] of p.sets.entries()) {
-      if (i && i % 8 === 0) y += 32;
-      if (y > h - 70) break;
-      const x = 280 + (i % 8) * 50;
-      ctx.fillStyle = PROPERTY_COLOR_HEX[set.color];
-      ctx.fillRect(x, y - 19, 42, 5);
-      ctx.fillStyle = ivory;
-      ctx.fillText(set.complete ? "✓" : set.color === PropertyColor.Unassigned ? String(set.count) : `${set.count}/${SET_SIZE[set.color]}`, x, y + 5, 42);
+
+  if (standingsLines.length) {
+    y = limit + 6;
+    tear(y);
+    y += 26;
+    ctx.font = font(14, 800);
+    ctx.fillStyle = "rgba(240,193,74,0.75)";
+    ctx.fillText("TABLE AFTER", 46, y);
+    y += 24;
+    ctx.font = font(17, 600);
+    ctx.fillStyle = "rgba(255,247,221,0.82)";
+    for (const line of standingsLines) {
+      ctx.fillText(line, 46, y);
+      y += 24;
     }
-    y += 40;
   }
-  ctx.font = font(19);
+
+  ctx.font = font(17, 700);
   ctx.fillStyle = gold;
-  ctx.fillText("Don't trust them next game. · deal.cello.design", 46, h - 36, 628);
+  ctx.fillText("Don't trust them next game. · deal.cello.design", 46, h - 28, 628);
   return new Promise((resolve, reject) => canvas.toBlob(
     blob => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png",
   ));

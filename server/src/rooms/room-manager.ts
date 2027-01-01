@@ -448,15 +448,15 @@ export class RoomManager {
     return seat?.isBot ? undefined : seat;
   }
 
-  listGamesForPlayer(entries: { roomCode: string; playerId?: string; playerName?: string }[]): MyGameSummary[] {
+  listGamesForPlayer(
+    entries: { roomCode: string; playerId?: string; playerName?: string }[],
+    fallbackName?: string,
+  ): MyGameSummary[] {
     const games: MyGameSummary[] = [];
-    const seen = new Set<string>();
-    for (const entry of entries) {
-      const game = this.rooms.get(entry.roomCode);
-      if (!game || Date.now() - game.lastActivityAt > this.timeoutFor(game)) continue;
-      const seat = this.findSeat(game, entry.playerId, entry.playerName);
-      if (!seat || seat.resigned || seen.has(seat.id)) continue;
-      seen.add(seat.id);
+    const seenRooms = new Set<string>();
+    const pushGame = (game: GameState, seat: Player) => {
+      if (seat.resigned || seenRooms.has(game.id)) return;
+      seenRooms.add(game.id);
       const waiting = getWaitingTargets(game);
       const reason = waiting.find(t => t.playerId === seat.id)?.reason ?? null;
       const name = (id?: string | null) => game.players.find(p => p.id === id)?.name ?? null;
@@ -469,7 +469,25 @@ export class RoomManager {
         waitingOnNames: waiting.map(t => name(t.playerId)!),
         lastActivityAt: game.lastActivityAt, winnerName: name(game.winner),
       });
+    };
+
+    for (const entry of entries) {
+      const game = this.rooms.get(entry.roomCode);
+      if (!game || Date.now() - game.lastActivityAt > this.timeoutFor(game)) continue;
+      const seat = this.findSeat(game, entry.playerId, entry.playerName);
+      if (seat) pushGame(game, seat);
     }
+
+    const trimmed = fallbackName?.trim();
+    if (trimmed) {
+      for (const game of this.rooms.values()) {
+        if (!game.settings.asyncMode || seenRooms.has(game.id)) continue;
+        if (Date.now() - game.lastActivityAt > this.timeoutFor(game)) continue;
+        const seat = this.findSeat(game, undefined, trimmed);
+        if (seat) pushGame(game, seat);
+      }
+    }
+
     return games.sort((a, b) => Number(b.waitingOnMe) - Number(a.waitingOnMe)
       || b.lastActivityAt - a.lastActivityAt);
   }

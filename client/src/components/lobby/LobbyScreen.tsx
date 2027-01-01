@@ -51,7 +51,7 @@ export function LobbyScreen({
   const { sfxEnabled, toggleSfx } = useSoundSettings();
   const themeData = getTheme(theme);
 
-  const { games, forgetRoom } = useMyGames();
+  const { games, forgetRoom } = useMyGames(name);
   const hasName = !!name.trim();
   const canJoin = roomCode.length === 6 && hasName;
 

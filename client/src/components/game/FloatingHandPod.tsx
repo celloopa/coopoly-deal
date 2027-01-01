@@ -69,18 +69,23 @@ interface HandDockAnchorProps {
 
 export function HandDockAnchor({ floatingHand, trayHovered, onToggleFloatingHand }: HandDockAnchorProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
-  // The portal stays mounted through pointer capture, even as the fan moves.
   useLayoutEffect(() => {
     const landing = document.querySelector("[data-platter] [data-hand-landing]");
+    const platter = document.querySelector("[data-platter]");
     const button = buttonRef.current;
     if (!landing || !button) return;
     const align = () => {
       const rect = landing.getBoundingClientRect();
       button.style.left = (rect.left + rect.width / 2) + "px";
+      if (platter) {
+        const pRect = platter.getBoundingClientRect();
+        button.style.top = Math.round(pRect.bottom - 34) + "px";
+      }
     };
     align();
     const observer = new ResizeObserver(align);
     observer.observe(landing);
+    if (platter) observer.observe(platter);
     window.addEventListener("resize", align);
     return () => {
       observer.disconnect();
@@ -159,7 +164,7 @@ export function HandDockAnchor({ floatingHand, trayHovered, onToggleFloatingHand
           moveHandFromAnchor(event.clientX, event.clientY, true);
         }
       }}
-      className={`fixed bottom-0.5 z-[41] -translate-x-1/2 grid size-8 cursor-grab touch-none place-items-center rounded-full border shadow-md transition-[opacity,background-color,box-shadow,scale] duration-150 active:cursor-grabbing ${
+      className={`fixed top-0 z-[41] -translate-x-1/2 grid size-8 cursor-grab touch-none place-items-center rounded-full border shadow-md transition-[opacity,background-color,box-shadow,scale] duration-150 active:cursor-grabbing ${
         podDrag.overDock
           ? "scale-115 opacity-100 border-amber-100 bg-amber-300 text-amber-950 ring-4 ring-amber-300/40 shadow-[0_0_22px_#fbbf24]"
           : podDrag.dragging

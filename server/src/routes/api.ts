@@ -60,7 +60,8 @@ export function createApiRoutes(roomManager: RoomManager, notices: NoticeService
       && (entry.playerName === undefined || nonempty(entry.playerName)))) {
       return c.json({ error: "Invalid entries" }, 400);
     }
-    return c.json({ games: roomManager.listGamesForPlayer(body.entries) });
+    const playerName = nonempty(body?.playerName) ? body.playerName.trim() : undefined;
+    return c.json({ games: roomManager.listGamesForPlayer(body.entries, playerName) });
   });
 
   // The body is optional: a client may pass the settings and visibility it
