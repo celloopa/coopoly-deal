@@ -198,6 +198,8 @@ export function OpponentTables({
         const compact = laneWidth !== undefined && laneWidth < 215;
         const setCount = completeSets.length;
         const setLabel = `${setCount} ${setCount === 1 ? "set" : "sets"}`;
+        const isWaiting = Boolean(waitingIds?.includes(p.id));
+        const emphasized = highlight === p.id || isWaiting;
         const close = [
           ...new Set(
             partialSets.filter(oneAway).map((set) => set.color),
@@ -217,7 +219,6 @@ export function OpponentTables({
             }
             style={{
               ...(laneWidth !== undefined && {
-                // Cap scaled minimums at an equal share of the opponent rail.
                 minWidth: scale > 1
                   ? `min(${laneWidth}px, calc((100cqw - ${(players.length - 1) * 8}px) / ${players.length}))`
                   : laneWidth,
@@ -234,9 +235,9 @@ export function OpponentTables({
                 height: "100%",
                 overflowY: "auto",
               }),
-              borderColor: highlight === p.id ? "var(--accent)" : undefined,
+              borderColor: emphasized ? "var(--accent)" : undefined,
             }}
-            className={`${rowScroll ? "flex flex-col" : ""} deal-surface-card min-w-0 p-1.5 ${highlight === p.id ? "ring-1 ring-inset ring-amber-300/60" : ""}`}
+            className={`${rowScroll ? "flex flex-col" : ""} deal-surface-card min-w-0 p-1.5 ${emphasized ? "ring-1 ring-inset ring-amber-300/60" : ""}`}
           >
             <div
               className="flex shrink-0 items-center gap-1.5 text-sm font-bold"
@@ -446,6 +447,19 @@ export function OpponentTables({
                 )}
               </div>
             )}
+            {isWaiting && !isCollapsed && rowScroll && (
+              <div
+                role="status"
+                aria-atomic="true"
+                className="pointer-events-none sticky bottom-1 z-10 mt-auto self-center pt-2"
+              >
+                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-xs font-black tracking-wide text-[#281900] shadow-md">
+                  <Hourglass aria-hidden size={13} className="shrink-0" />
+                  <span className="shrink-0">{t.game.waitingOn}</span>
+                  <span className="max-w-44 truncate font-bold">{p.name}</span>
+                </span>
+              </div>
+            )}
           </motion.section>
         );
       })}
@@ -458,7 +472,6 @@ export function OpponentView({
   expanded: controlledExpanded,
   onToggleExpand,
   players,
-  waitingIds,
   children,
 }: Pick<Props, "players" | "waitingIds"> & {
   desktop?: boolean;
@@ -485,10 +498,6 @@ export function OpponentView({
     return () => window.removeEventListener("keydown", close);
   }, [expanded, controlled, onToggleExpand]);
   if (!players.length) return children;
-  const pendingNames = players
-    .filter((player) => waitingIds?.includes(player.id))
-    .map((player) => player.name);
-  const waiting = pendingNames.length > 0;
   const showInlineExpand = !desktop && (!controlled || expanded);
 
   const panel = (
@@ -499,34 +508,17 @@ export function OpponentView({
           : "flex min-h-0 flex-1 flex-col"
       }
     >
-      {(waiting || showInlineExpand) && (
+      {showInlineExpand && (
         <div className="mb-1 flex shrink-0 items-center gap-2">
-          {waiting && (
-            <div
-              role="status"
-              aria-atomic="true"
-              className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-3 rounded-lg bg-amber-300 px-2 py-1 text-center text-[#281900] shadow-md"
-            >
-              <strong className="inline-flex items-center gap-1.5 text-lg font-black leading-tight tracking-wide sm:text-xl">
-                <Hourglass aria-hidden size={18} />
-                {t.game.waitingOn}
-              </strong>
-              <span className="max-h-16 min-w-0 overflow-y-auto text-base font-bold leading-tight wrap-anywhere">
-                {pendingNames.join(" · ")}
-              </span>
-            </div>
-          )}
-          {showInlineExpand && (
-            <button
-              type="button"
-              aria-label={t.game.table}
-              aria-pressed={expanded}
-              className="ml-auto cursor-pointer rounded-lg p-2 text-amber-200 hover:bg-white/10"
-              onClick={toggleExpand}
-            >
-              {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={t.game.table}
+            aria-pressed={expanded}
+            className="ml-auto cursor-pointer rounded-lg p-2 text-amber-200 hover:bg-white/10"
+            onClick={toggleExpand}
+          >
+            {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
         </div>
       )}
       <div

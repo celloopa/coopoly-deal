@@ -12,7 +12,8 @@ import { OpponentTables, OpponentView } from "./OpponentTables";
 //   DragPeekHand (~152)
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown, Maximize2, Minimize2 } from "lucide-react";
 import { useHaptics } from "../../../hooks/useHaptics";
 import type {
   ClientGameState,
@@ -112,7 +113,6 @@ export function GameTableCompact({
   const yourTableRef = useRef<HTMLDivElement | null>(null);
   const [oppExpanded, setOppExpanded] = useState(false);
 
-  // Compact-only: turn state for inline turn pill
   const turnPhase = gameState.turn?.phase;
   const cardsPlayed = gameState.turn?.cardsPlayed ?? 0;
   const currentTurnPlayer = gameState.players.find(
@@ -121,6 +121,11 @@ export function GameTableCompact({
 
   const { haptic } = useHaptics();
   const responding = turnPhase === TurnPhase.ActionPending;
+  const canActNow = isMyTurn && !responding;
+  const handTurnKey = `${gameState.turn?.playerId ?? ""}:${responding ? "r" : "p"}:${gameState.turnHistory?.length ?? 0}`;
+  const [handOverride, setHandOverride] = useState<{ key: string; open: boolean } | null>(null);
+  const handExpanded = handOverride?.key === handTurnKey ? handOverride.open : canActNow;
+  const setHandExpanded = (open: boolean) => setHandOverride({ key: handTurnKey, open });
   const armed = isMyTurn && !responding && !needsDiscard && !draggingCard
     ? selectedCard : null;
   const property = armed?.type === CardType.Property || armed?.type === CardType.PropertyWildcard;
@@ -215,6 +220,11 @@ export function GameTableCompact({
       {/* 2. Opponent tables */}
       <div
         data-table-panel
+        onClick={() => {
+          if (handExpanded && !armed && !draggingCard) {
+            setHandExpanded(false);
+          }
+        }}
         style={{
           flex: 1,
           minHeight: 185,
@@ -322,31 +332,87 @@ export function GameTableCompact({
           </div>
         )}
 
-        {/* Tuck the hand while responses are pending. */}
-        {me && !responding && (
-          <div className="relative border-t border-(--surface-hairline) pb-0.5">
-            <CardHand
-              cards={me.hand ?? []}
-              onCardClick={(card) => {
-                if (selectedCard?.id !== card.id) haptic("select");
-                onCardClick(card);
-              }}
-              selectedCardId={selectedCard?.id ?? null}
-              shakingCardId={shakingCardId}
-              disabled={!isMyTurn}
-              needsDiscard={needsDiscard}
-              onDragToBank={(card) => onPlayToBank(card.id)}
-              onDropToProperty={onDropToPropertyCb}
-              onCreateNewSet={onCreateNewSetCb}
-              onDragStart={setDraggingCard}
-              onDragEnd={() => setDraggingCard(null)}
-              useSocialistTheme={useSocialistTheme}
-              fanMode="drag"
-              peekResetSignal={peekResetSignal}
-            />
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {me && handExpanded && (
+            <motion.div
+              key="compact-hand"
+              initial={{ opacity: 0, scale: 0.86, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.84, y: 24 }}
+              transition={{ duration: 0.18, ease: [0.22, 0.9, 0.32, 1] }}
+              style={{ transformOrigin: "bottom right" }}
+              className="relative border-t border-(--surface-hairline) pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+            >
+              <button
+                type="button"
+                aria-label="Hide hand"
+                title="Hide hand"
+                onClick={() => {
+                  haptic("micro");
+                  onCancelSelection?.();
+                  setHandExpanded(false);
+                }}
+                className="absolute top-1.5 right-2 z-20 inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-(--surface-hairline) bg-black/55 px-2 py-1 text-[10px] font-bold text-(--ink-secondary) backdrop-blur-sm hover:border-(--accent) hover:text-(--ink-primary)"
+              >
+                <ChevronDown size={13} />
+                Hide
+              </button>
+              <CardHand
+                cards={me.hand ?? []}
+                onCardClick={(card) => {
+                  if (selectedCard?.id !== card.id) haptic("select");
+                  onCardClick(card);
+                }}
+                selectedCardId={selectedCard?.id ?? null}
+                shakingCardId={shakingCardId}
+                disabled={!isMyTurn || responding}
+                needsDiscard={needsDiscard}
+                onDragToBank={(card) => onPlayToBank(card.id)}
+                onDropToProperty={onDropToPropertyCb}
+                onCreateNewSet={onCreateNewSetCb}
+                onDragStart={setDraggingCard}
+                onDragEnd={() => setDraggingCard(null)}
+                useSocialistTheme={useSocialistTheme}
+                fanMode="drag"
+                peekResetSignal={peekResetSignal}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
+      {me && !handExpanded && (
+        <motion.button
+          type="button"
+          initial={{ opacity: 0, scale: 0.75 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.16, ease: [0.22, 0.9, 0.32, 1] }}
+          aria-label={`Show hand (${me.hand?.length ?? 0} cards)`}
+          title="Show hand"
+          onClick={() => {
+            haptic("micro");
+            setHandExpanded(true);
+          }}
+          className={`fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid size-13 cursor-pointer place-items-center rounded-full border shadow-xl backdrop-blur-md transition active:scale-95 ${
+            canActNow
+              ? "border-amber-300/80 bg-[#1a150b]/95 text-(--accent) ring-2 ring-amber-300/35"
+              : "border-(--surface-hairline-strong) bg-[#121a15]/92 text-(--ink-primary)"
+          }`}
+        >
+          <svg width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M5 5 2 6a1 1 0 0 0-.6 1.3l2.5 7a1 1 0 0 0 1.3.6L7 14.2M13 5l3 1a1 1 0 0 1 .6 1.3l-2.5 7a1 1 0 0 1-1.3.6L11 14.2" />
+            <rect x="5.8" y="2" width="6.4" height="11" rx="1.2" />
+          </svg>
+          <span
+            className={`absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full px-1 py-0.5 font-mono text-[10px] leading-none font-extrabold tabular-nums shadow ${
+              canActNow
+                ? "bg-(--accent) text-[#1a1208]"
+                : "border border-(--surface-hairline-strong) bg-[#1f2923] text-(--ink-primary)"
+            }`}
+          >
+            {me.hand?.length ?? 0}
+          </span>
+        </motion.button>
+      )}
     </div>
   );
 }
