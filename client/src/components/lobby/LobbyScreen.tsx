@@ -2,7 +2,7 @@ import { useMyGames } from "../../hooks/useMyGames";
 import { GamePhase } from "../../types/game";
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Settings, Github, ScanLine, Globe, Copy, Check } from "lucide-react";
+import { Settings, Github, ScanLine, Globe, Copy, Check, BookOpen } from "lucide-react";
 import { copyToClipboard, getJoinUrl } from "../../utils/room-link";
 import { MusicControls } from "../common/MusicControls";
 import { GameRulesModal } from "../common/GameRulesModal";
@@ -438,6 +438,21 @@ export function LobbyScreen({
               )}
             </SecondaryButton>
           )}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-amber-300/20 bg-black/30 px-3.5 py-2.5">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-(--ink-primary)">New to Deal or rusty on a card?</p>
+            <p className="text-[11px] text-(--ink-muted)">Rent values, action cards &amp; house rules</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => open("rules")}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-400/15 px-3 py-1.5 text-xs font-bold text-(--accent) transition hover:bg-amber-400/25"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Manual
+          </button>
         </div>
 
         <InstallAppCard className="mt-3" />

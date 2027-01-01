@@ -23,6 +23,9 @@ import { TurnReplayPage } from "./components/game/TurnReplayPage";
 import { CardTestScreen } from "./components/dev/CardTestScreen";
 import { MaintenanceBanner } from "./components/common/MaintenanceBanner";
 import { PullToRefresh } from "./components/common/PullToRefresh";
+import { GameRulesModal } from "./components/common/GameRulesModal";
+import { QuickStartModal } from "./components/common/QuickStartModal";
+import { markQuickStartSeen, shouldShowQuickStart } from "./utils/quickstart";
 import { initAnalytics, trackCta, trackPageView } from "./utils/analytics";
 import {
   GamePhase,
@@ -137,6 +140,8 @@ function AppMain() {
   });
 
   const [onlineCount, setOnlineCount] = useState<number | null>(null);
+  const [quickStartOpen, setQuickStartOpen] = useState(() => shouldShowQuickStart());
+  const [quickStartRulesOpen, setQuickStartRulesOpen] = useState(false);
   // The maintenance banner, plus how far this browser's clock sits from the
   // server's — the countdown is rendered against the corrected time.
   const [notice, setNotice] = useState<ServerNotice | null>(null);
@@ -746,6 +751,24 @@ function AppMain() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <QuickStartModal
+        isOpen={quickStartOpen && !location.pathname.startsWith("/game/") && !location.pathname.startsWith("/spectate/")}
+        onOpenRules={() => {
+          markQuickStartSeen();
+          setQuickStartOpen(false);
+          setQuickStartRulesOpen(true);
+        }}
+        onSkip={() => {
+          markQuickStartSeen();
+          setQuickStartOpen(false);
+        }}
+      />
+
+      <GameRulesModal
+        isOpen={quickStartRulesOpen}
+        onClose={() => setQuickStartRulesOpen(false)}
+      />
 
       <Routes>
         <Route

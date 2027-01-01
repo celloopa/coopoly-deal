@@ -13,7 +13,7 @@ interface RulesButtonProps {
 export function RulesButton({ onClick }: RulesButtonProps) {
   const { t } = useI18n();
   return (
-    <IconButton onClick={onClick} title={t.common.gameRules} label={t.common.rules}>
+    <IconButton onClick={onClick} title={t.common.gameRules} label={t.common.rules} active>
       <BookOpen className="w-4 h-4" />
     </IconButton>
   );

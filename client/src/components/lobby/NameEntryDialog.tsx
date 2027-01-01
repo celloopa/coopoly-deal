@@ -3,6 +3,8 @@ import { motion } from "framer-motion";
 import { useGameStore } from "../../hooks/useGameStore";
 import { getTheme } from "../../theme/colors";
 import { useI18n } from "../../i18n";
+import { RulesButton } from "../common/RulesButton";
+import { GameRulesModal } from "../common/GameRulesModal";
 
 interface NameEntryDialogProps {
   roomCode: string;
@@ -20,6 +22,7 @@ export function NameEntryDialog({
   // Pre-fill with the saved player name so returning players don't
   // have to retype. They can still edit it before joining.
   const [name, setName] = useState(savedPlayerName ?? "");
+  const [rulesOpen, setRulesOpen] = useState(false);
   const themeData = getTheme(theme);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -33,6 +36,10 @@ export function NameEntryDialog({
     <div
       className={`min-h-dynamic-screen ${themeData.feltClass} felt-surface flex items-center justify-center p-4`}
     >
+      <div className="fixed top-4-below-notice left-4 z-50">
+        <RulesButton onClick={() => setRulesOpen(true)} />
+      </div>
+      <GameRulesModal isOpen={rulesOpen} onClose={() => setRulesOpen(false)} />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
