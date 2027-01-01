@@ -402,6 +402,25 @@ function AppMain() {
     return () => disconnect();
   }, [connect, disconnect]);
 
+  useEffect(() => {
+    if (!roomCode || !playerId || isSpectating) return;
+    const syncPresence = (visible: boolean) => {
+      sendRef.current({ type: "SET_PRESENCE", payload: { visible } });
+    };
+    const onVisibility = () => syncPresence(document.visibilityState === "visible");
+    const onHide = () => syncPresence(false);
+    const onShow = () => syncPresence(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
+    syncPresence(document.visibilityState === "visible");
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
+    };
+  }, [roomCode, playerId, isSpectating]);
+
   // Safety timeout: if reconnection takes too long, stop blocking the UI.
   // An expired invitation must not retrigger an automatic join.
   useEffect(() => {

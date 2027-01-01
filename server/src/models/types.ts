@@ -420,6 +420,7 @@ export type ClientMessage =
   | { type: "ADD_BOT" }
   | { type: "RESIGN" }
   | { type: "LEAVE_ROOM" }
+  | { type: "SET_PRESENCE"; payload: { visible: boolean } }
   | { type: "UPDATE_PLAYER_NAME"; payload: { playerName: string } }
   | {
       type: "DEV_INJECT_CARD";

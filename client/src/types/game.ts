@@ -599,7 +599,9 @@ export interface MyGameSummary {
   winnerName: string | null;
 }
 
-export type ClientMessage = { type: "NUDGE" };
+export type ClientMessage =
+  | { type: "NUDGE" }
+  | { type: "SET_PRESENCE"; payload: { visible: boolean } };
 
 export type ServerMessage =
   | { type: "NUDGED"; payload: { by: string; targets: string[]; notified: number } }

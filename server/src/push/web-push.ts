@@ -181,6 +181,9 @@ export class PushService {
       }
     }));
     const count = sent.filter(Boolean).length;
+    if (subscriptions.length > 0) {
+      console.log(`[push] delivered ${count}/${subscriptions.length} (${target.reason}) room=${roomCode} player=${target.playerId}`);
+    }
     if (count > 0) {
       this.lastNotifiedAt.set(`${roomCode}:${target.playerId}`, Date.now());
     }

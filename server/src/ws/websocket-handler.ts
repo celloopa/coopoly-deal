@@ -289,6 +289,10 @@ export function createWebSocketHandlers(
           handleSetReady(ws, msg.payload?.ready === true);
           break;
 
+        case "SET_PRESENCE":
+          handleSetPresence(ws, msg.payload?.visible === true);
+          break;
+
         case "PLAY_CARD_TO_BANK":
           handlePlayCardToBank(ws, msg.payload.cardId);
           break;
@@ -541,6 +545,18 @@ export function createWebSocketHandlers(
     const { roomCode } = ws.data;
     if (!roomCode) throw new Error("Not in a game");
     startRoomGame(roomCode);
+  }
+
+  function handleSetPresence(ws: GameWebSocket, visible: boolean): void {
+    const { roomCode, playerId } = ws.data;
+    if (!roomCode || !playerId) return;
+    const game = roomManager.getRoom(roomCode);
+    if (!game?.settings.asyncMode) return;
+    if (game.phase !== GamePhase.Playing && game.phase !== GamePhase.Waiting) return;
+    const player = game.players.find((p) => p.id === playerId);
+    if (!player || player.resigned || player.connected === visible) return;
+    player.connected = visible;
+    sendStateToAll(roomCode, false);
   }
 
   function handleSetReady(ws: GameWebSocket, ready: boolean): void {
@@ -1302,6 +1318,8 @@ export function createWebSocketHandlers(
 
   return {
     handlers: {
+      idleTimeout: 30,
+      sendPings: true,
       open(ws: GameWebSocket) {
         ws.data.playerId = null;
         ws.data.roomCode = null;
