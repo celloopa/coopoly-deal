@@ -2,7 +2,8 @@ import { useMyGames } from "../../hooks/useMyGames";
 import { GamePhase } from "../../types/game";
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Settings, Github, ScanLine, Globe } from "lucide-react";
+import { Settings, Github, ScanLine, Globe, Copy, Check } from "lucide-react";
+import { copyToClipboard, getJoinUrl } from "../../utils/room-link";
 import { MusicControls } from "../common/MusicControls";
 import { GameRulesModal } from "../common/GameRulesModal";
 import { CreditsModal } from "../common/CreditsModal";
@@ -44,6 +45,7 @@ export function LobbyScreen({
   const { playerName: savedPlayerName, theme, useSocialistTheme } =
     useGameStore();
   const [roomCode, setRoomCode] = useState("");
+  const [copiedRoomCode, setCopiedRoomCode] = useState<string | null>(null);
   const [name, setName] = useState(savedPlayerName ?? "");
   const { modal, open, close } = useModalParam();
   const { sfxEnabled, toggleSfx } = useSoundSettings();
@@ -178,9 +180,11 @@ export function LobbyScreen({
             <div className="max-h-56 overflow-y-auto">
               {games.map(game => {
                 const finished = game.phase === GamePhase.Finished;
+                const inLobby = game.phase === GamePhase.Waiting;
                 const opponents = game.players.filter(p => p.id !== game.playerId).map(p => p.name);
                 const waiting = game.waitingOnNames.join(", ") || game.turnPlayerName;
                 const label = finished ? (game.winnerName ? game.winnerName + " won" : "Finished")
+                  : inLobby ? `In lobby · ${game.players.length}/6`
                   : game.waitingOnMe ? (game.waitingReason === "turn" ? "Your turn" : "Respond")
                   : waiting ? "Waiting on " + waiting : "In lobby";
                 return (
@@ -188,13 +192,37 @@ export function LobbyScreen({
                     <button onClick={() => onJoinRoom(game.roomCode, game.playerName)}
                       className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left text-sm hover:bg-[var(--surface-hover)]">
                       <span className="min-w-0 flex-1 truncate">
-                        <span className="block font-mono text-xs text-[var(--ink-muted)]">{game.roomCode}</span>
-                        {opponents.join(", ") || game.playerName}
+                        <span className="flex items-center gap-1.5 font-mono text-xs text-[var(--ink-muted)]">
+                          <span>{game.roomCode}</span>
+                          {game.asyncMode && (
+                            <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                              Async
+                            </span>
+                          )}
+                        </span>
+                        {opponents.join(", ") || (inLobby ? `${game.playerName} (waiting for players)` : game.playerName)}
                       </span>
                       <span className={game.waitingOnMe && !finished
                         ? "rounded-full bg-[var(--accent)] px-2 py-1 text-xs font-bold text-black"
                         : "max-w-1/2 truncate text-xs text-[var(--ink-muted)]"}>{label}</span>
                     </button>
+                    {inLobby && (
+                      <button
+                        type="button"
+                        title="Copy invite link"
+                        aria-label={`Copy invite link for ${game.roomCode}`}
+                        className="cursor-pointer p-3 text-[var(--ink-muted)] hover:text-[var(--accent)]"
+                        onClick={() => {
+                          void copyToClipboard(getJoinUrl(game.roomCode)).then(ok => {
+                            if (!ok) return;
+                            setCopiedRoomCode(game.roomCode);
+                            window.setTimeout(() => setCopiedRoomCode(c => c === game.roomCode ? null : c), 1800);
+                          });
+                        }}
+                      >
+                        {copiedRoomCode === game.roomCode ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
+                      </button>
+                    )}
                     {finished && <button className="p-3" aria-label={"Dismiss " + game.roomCode}
                       onClick={() => forgetRoom(game.roomCode)}>×</button>}
                   </div>

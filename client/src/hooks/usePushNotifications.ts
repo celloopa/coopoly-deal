@@ -5,6 +5,7 @@ export interface TurnAlerts {
   status: Status;
   toggle: () => void;
   hint?: string;
+  error?: string | null;
 }
 
 const optIn = "deal-push-opted-in";
@@ -13,7 +14,9 @@ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
 const isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
   (navigator as { standalone?: boolean }).standalone === true;
 const needsHomeScreen = isIOS && !isStandalone;
-const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const hasPushManager = "PushManager" in window ||
+  (typeof ServiceWorkerRegistration !== "undefined" && "pushManager" in ServiceWorkerRegistration.prototype);
+const supported = "serviceWorker" in navigator && "Notification" in window && hasPushManager;
 
 function optedIn() {
   try {
@@ -29,10 +32,32 @@ function urlBase64ToUint8Array(key: string) {
     char => char.charCodeAt(0));
 }
 
+function bytesEqual(a: Uint8Array, b: Uint8Array) {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+function explainPushError(err: unknown): string {
+  const name = err instanceof Error ? err.name : "";
+  const message = err instanceof Error ? err.message : "";
+  if (name === "NotAllowedError") {
+    return "Notifications are blocked in your browser or OS settings.";
+  }
+  if (name === "AbortError" || /push service/i.test(message)) {
+    return "Browser push service unavailable (in Brave, enable 'Use Google services for push messaging' in Settings → Privacy).";
+  }
+  if (name === "InvalidStateError") {
+    return "Browser refused push registration (try a normal non-private window).";
+  }
+  if (message) {
+    return `Couldn't enable turn alerts: ${message}`;
+  }
+  return "Couldn't enable turn alerts. Try again.";
+}
+
 let config: Promise<string | null> | undefined;
 async function loadKey() {
   const response = await fetch("/api/push/public-key");
-  if (!response.ok) throw new Error();
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const { enabled, publicKey } = await response.json();
   return enabled ? publicKey : null;
 }
@@ -43,17 +68,40 @@ async function post(path: string, body: unknown) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error();
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(data?.error || `HTTP ${response.status}`);
+  }
+}
+
+async function waitForActive(registration: ServiceWorkerRegistration) {
+  if (registration.active) return registration;
+  const pending = registration.installing ?? registration.waiting;
+  if (!pending) return await navigator.serviceWorker.ready;
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("Service worker activation timed out")), 8000);
+    const check = () => {
+      if (pending.state === "activated") {
+        window.clearTimeout(timer);
+        resolve();
+      } else if (pending.state === "redundant") {
+        window.clearTimeout(timer);
+        reject(new Error("Service worker became redundant"));
+      }
+    };
+    pending.addEventListener("statechange", check);
+    check();
+  });
+  return registration;
 }
 
 async function registerWorker() {
-  // Register after the site's load-time PWA registration for this same scope.
   if (document.readyState !== "complete") {
     await new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
   }
   const registration = await navigator.serviceWorker.register("/push-sw.js", { scope: "/" });
-  await navigator.serviceWorker.ready;
-  return registration;
+  await registration.update().catch(() => {});
+  return waitForActive(registration);
 }
 
 let worker: Promise<ServiceWorkerRegistration> | undefined;
@@ -68,29 +116,51 @@ function ensureWorker() {
 export function usePushNotifications() {
   const [publicKey, setPublicKey] = useState<string | null>();
   const [status, setStatus] = useState<Status>("loading");
-  const [error, setError] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<{ text: string; seq: number } | null>(null);
+
+  const reportError = useCallback((text: string) => {
+    setErrorState(prev => ({ text, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
 
   useEffect(() => {
     config ??= loadKey();
     config.then(key => {
       setPublicKey(key);
-      // A reload on the lobby must also restore push for previously joined games.
       if (key && supported && !needsHomeScreen && optedIn() && Notification.permission === "granted") {
-        void ensureWorker().catch(() => setError("Couldn’t restore turn alerts."));
+        void ensureWorker().catch(err => reportError(explainPushError(err)));
       }
       setStatus(!key ? "unsupported" : needsHomeScreen ? "needs-home-screen" :
         !supported ? "unsupported" : Notification.permission === "denied" ? "denied" : "prompt");
     }).catch(() => setStatus("unsupported"));
-  }, []);
+  }, [reportError]);
 
   const subscribe = useCallback(async (roomCode: string, playerId: string) => {
     if (!publicKey) return;
     const registration = await ensureWorker();
-    const subscription = await registration.pushManager.getSubscription() ??
-      await registration.pushManager.subscribe({
+    const keyBytes = urlBase64ToUint8Array(publicKey);
+    let subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      const existingKey = subscription.options?.applicationServerKey;
+      const stale = existingKey && !bytesEqual(new Uint8Array(existingKey), keyBytes);
+      if (stale) {
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
+    }
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
+        applicationServerKey: keyBytes,
       });
+    }
+    const json = subscription.toJSON();
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: keyBytes,
+      });
+    }
     await post("subscribe", { roomCode, playerId, subscription: subscription.toJSON() });
     localStorage.setItem(optIn, "1");
     setStatus("subscribed");
@@ -99,35 +169,40 @@ export function usePushNotifications() {
   const syncRoom = useCallback(async (roomCode: string, playerId: string) => {
     if (!publicKey || !supported || needsHomeScreen || !optedIn() ||
       Notification.permission !== "granted") return;
-    setError(null);
+    setErrorState(null);
     setStatus("loading");
     try {
       await subscribe(roomCode, playerId);
-    } catch {
+    } catch (err) {
       setStatus("prompt");
-      setError("Couldn’t sync turn alerts. Try again.");
+      reportError(explainPushError(err));
     }
-  }, [publicKey, subscribe]);
+  }, [publicKey, subscribe, reportError]);
 
   const enable = useCallback(async (roomCode: string, playerId: string) => {
     if (!publicKey || !supported || needsHomeScreen) return;
-    setError(null);
+    setErrorState(null);
     setStatus("loading");
     try {
-      const permission = await Notification.requestPermission();
+      const permission = Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
       if (permission !== "granted") {
         setStatus(permission === "denied" ? "denied" : "prompt");
+        if (permission === "denied") {
+          reportError("Notifications are blocked in your browser settings.");
+        }
         return;
       }
       await subscribe(roomCode, playerId);
-    } catch {
+    } catch (err) {
       setStatus("prompt");
-      setError("Couldn’t enable turn alerts. Try again.");
+      reportError(explainPushError(err));
     }
-  }, [publicKey, subscribe]);
+  }, [publicKey, subscribe, reportError]);
 
   const disable = useCallback(async (roomCode: string, playerId: string) => {
-    setError(null);
+    setErrorState(null);
     setStatus("loading");
     try {
       const registration = await navigator.serviceWorker.getRegistration("/");
@@ -138,11 +213,18 @@ export function usePushNotifications() {
       }
       localStorage.removeItem(optIn);
       setStatus("prompt");
-    } catch {
+    } catch (err) {
       setStatus("subscribed");
-      setError("Couldn’t disable turn alerts. Try again.");
+      reportError(explainPushError(err));
     }
-  }, []);
+  }, [reportError]);
 
-  return { status, enable, disable, syncRoom, error };
+  return {
+    status,
+    enable,
+    disable,
+    syncRoom,
+    error: errorState?.text ?? null,
+    errorSeq: errorState?.seq ?? 0,
+  };
 }

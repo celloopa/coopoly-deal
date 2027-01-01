@@ -1,5 +1,5 @@
 import { usePushNotifications, type TurnAlerts } from "./hooks/usePushNotifications";
-import { getSeatForRoom, rememberSeat } from "./hooks/useMyGames";
+import { forgetRoom, getSeatForRoom, rememberSeat } from "./hooks/useMyGames";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Routes,
@@ -543,15 +543,16 @@ function AppMain() {
 
   useEffect(() => {
     if (push.error) setToast(push.error);
-  }, [push.error, setToast]);
+  }, [push.error, push.errorSeq, setToast]);
 
   const hint = push.status === "needs-home-screen"
     ? "In Safari, tap Share → Add to Home Screen to enable iPhone turn alerts."
     : push.status === "denied" ? "Allow notifications in your browser settings."
-    : push.status === "unsupported" ? "Turn alerts are unavailable here." : undefined;
+    : push.status === "unsupported" ? "Turn alerts are unavailable in this browser." : undefined;
   const alerts: TurnAlerts | undefined = asyncMode && roomCode && playerId ? {
     status: push.status,
     hint,
+    error: push.error,
     toggle: () => {
       if (hint) setToast(hint);
       else if (push.status === "subscribed") void push.disable(roomCode, playerId);
@@ -560,9 +561,7 @@ function AppMain() {
   } : undefined;
 
   const handleGoHome = useCallback(() => {
-    // Say so before hanging up: mid-game, a socket that just closes has its
-    // seat held for a minute in case its owner is coming straight back.
-    if (!(asyncMode && gameState?.phase === GamePhase.Playing)) {
+    if (!asyncMode) {
       send({ type: "LEAVE_ROOM" });
     }
     disconnect();
@@ -571,7 +570,18 @@ function AppMain() {
     setTimeout(() => {
       connect();
     }, 100);
-  }, [send, disconnect, reset, connect, navigate, asyncMode, gameState?.phase]);
+  }, [send, disconnect, reset, connect, navigate, asyncMode]);
+
+  const handleCloseAsyncRoom = useCallback(() => {
+    if (roomCode) forgetRoom(roomCode);
+    send({ type: "LEAVE_ROOM" });
+    disconnect();
+    reset();
+    navigate("/", { replace: true });
+    setTimeout(() => {
+      connect();
+    }, 100);
+  }, [roomCode, send, disconnect, reset, connect, navigate]);
 
   const handleResign = useCallback(() => {
     send({ type: "RESIGN" });
@@ -763,6 +773,7 @@ function AppMain() {
                 }}
                 onSetPublic={handleSetPublic}
                 onLeave={handleGoHome}
+                onCloseRoom={asyncMode ? handleCloseAsyncRoom : undefined}
                 musicControls={musicProps}
               />
             ) : joinGate

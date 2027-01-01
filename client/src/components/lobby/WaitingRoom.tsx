@@ -34,6 +34,7 @@ interface WaitingRoomProps {
   onUpdateName?: (name: string) => void;
   onSetPublic?: (isPublic: boolean) => void;
   onLeave: () => void;
+  onCloseRoom?: () => void;
   musicControls?: {
     isPlaying: boolean;
     onToggle: () => void;
@@ -67,6 +68,7 @@ export function WaitingRoom({
   onUpdateName,
   onSetPublic,
   onLeave,
+  onCloseRoom,
   musicControls,
 }: WaitingRoomProps) {
   const { t } = useI18n();
@@ -171,7 +173,7 @@ export function WaitingRoom({
               onMouseLeave={(e) => {
                 e.currentTarget.style.color = "rgba(245,234,208,0.4)";
               }}
-              title={t.waiting.leaveRoom}
+              title={gameState.settings.asyncMode ? "Home (keeps async room open)" : t.waiting.leaveRoom}
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -199,14 +201,29 @@ export function WaitingRoom({
           </div>
           {alerts && (
             <div className="mb-3 text-center">
-              <button
-                type="button"
-                className="cursor-pointer rounded-full border border-[var(--surface-hairline-strong)] bg-[var(--surface-inset)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] aria-pressed:border-[var(--accent)] aria-pressed:text-[var(--accent)]"
-                aria-pressed={alerts.status === "subscribed"} disabled={alerts.status === "loading"}
-                onClick={() => alerts.hint ? setShowAlertHint(true) : alerts.toggle()}>
-                Turn Notifications · {alerts.status === "subscribed" ? "On" : alerts.status === "loading" ? "…" : "Off"}
-              </button>
-              {showAlertHint && alerts.hint && <p role="status" className="mt-2 text-xs text-[var(--ink-muted)]">{alerts.hint}</p>}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-full border border-[var(--surface-hairline-strong)] bg-[var(--surface-inset)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] aria-pressed:border-[var(--accent)] aria-pressed:text-[var(--accent)]"
+                  aria-pressed={alerts.status === "subscribed"} disabled={alerts.status === "loading"}
+                  onClick={() => alerts.hint ? (setShowAlertHint(true), alerts.toggle()) : alerts.toggle()}>
+                  Turn Notifications · {alerts.status === "subscribed" ? "On" : alerts.status === "loading" ? "…" : "Off"}
+                </button>
+                {onCloseRoom && (
+                  <button
+                    type="button"
+                    onClick={onCloseRoom}
+                    className="cursor-pointer rounded-full border border-red-400/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/20"
+                  >
+                    Leave room
+                  </button>
+                )}
+              </div>
+              {(alerts.error || (showAlertHint && alerts.hint)) && (
+                <p role="status" className="mt-2 text-xs leading-snug text-amber-200/90">
+                  {alerts.error ?? alerts.hint}
+                </p>
+              )}
             </div>
           )}
           {gameState.settings.asyncMode && (
