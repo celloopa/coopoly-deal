@@ -156,6 +156,25 @@ export function GameTableCompact({
       confirmCard.type !== CardType.Money &&
       confirmCard.type !== CardType.JustSayNo,
   );
+  const canDragToTable = Boolean(
+    draggingCard &&
+      draggingCard.type !== CardType.Money &&
+      draggingCard.type !== CardType.Property &&
+      draggingCard.type !== CardType.PropertyWildcard &&
+      draggingCard.type !== CardType.JustSayNo &&
+      draggingCard.type !== CardType.House &&
+      draggingCard.type !== CardType.Hotel,
+  );
+  const draggingLabel = draggingCard
+    ? getCardTypeLabel(t, draggingCard.type, useSocialistTheme)
+    : "";
+  const confirmPrompt = confirmCard
+    ? needsDiscard
+      ? `Discard ${confirmCardLabel}?`
+      : canPlayConfirmCard
+        ? `Play ${confirmCardLabel}?`
+        : `Bank ${confirmCardLabel}?`
+    : "";
   const property = armed?.type === CardType.Property || armed?.type === CardType.PropertyWildcard;
   const canStartSet = property && (armed.type === CardType.PropertyWildcard ||
     !me?.properties.some(set => set.color === armed.colors?.[0] && !isSetComplete(set)));
@@ -248,11 +267,17 @@ export function GameTableCompact({
       {/* 2. Opponent tables */}
       <div
         data-table-panel
+        data-touch-drop={canDragToTable ? "action" : undefined}
         onClick={() => {
           if (handExpanded && !armed && !draggingCard) {
             setHandExpanded(false);
           }
         }}
+        className={
+          canDragToTable
+            ? "relative rounded-xl border border-dashed border-amber-300/60 bg-amber-300/8 transition-colors"
+            : "relative"
+        }
         style={{
           flex: 1,
           minHeight: 185,
@@ -263,6 +288,13 @@ export function GameTableCompact({
           overflow: "hidden",
         }}
       >
+        {canDragToTable && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
+            <span className="rounded-full border border-amber-300/60 bg-[#1a150b]/95 px-3 py-1 text-xs font-extrabold text-(--accent) shadow-lg">
+              Drop here to play {draggingLabel}
+            </span>
+          </div>
+        )}
         <OpponentView
           players={opponents}
           waitingIds={waitingIds}
@@ -371,9 +403,9 @@ export function GameTableCompact({
               className="relative border-t border-(--surface-hairline) pb-[max(0.25rem,env(safe-area-inset-bottom))]"
             >
               {confirmCard && (
-                <div className="flex items-center gap-1.5 border-b border-(--surface-hairline) bg-black/35 px-2.5 py-1.5">
-                  <span className="min-w-0 flex-1 truncate text-xs font-bold text-(--ink-primary)">
-                    {confirmCardLabel}
+                <div className="flex items-center gap-1.5 border-b border-(--surface-hairline) bg-black/45 px-2.5 py-2">
+                  <span className="min-w-0 flex-1 truncate text-xs font-extrabold text-(--ink-primary)">
+                    {confirmPrompt}
                   </span>
                   {needsDiscard ? (
                     <button
@@ -444,6 +476,7 @@ export function GameTableCompact({
                 onDragToBank={(card) => onPlayToBank(card.id)}
                 onDropToProperty={onDropToPropertyCb}
                 onCreateNewSet={onCreateNewSetCb}
+                onDropToAction={onConfirmCard}
                 onDragStart={setDraggingCard}
                 onDragEnd={() => setDraggingCard(null)}
                 useSocialistTheme={useSocialistTheme}

@@ -6,7 +6,8 @@
 export type TouchDropSpec =
   | { kind: "bank" }
   | { kind: "set"; color: string }
-  | { kind: "new-set" };
+  | { kind: "new-set" }
+  | { kind: "action" };
 
 /**
  * Walk the elementsFromPoint z-stack to find the topmost element (or
@@ -38,6 +39,7 @@ export function findDropZoneAt(
       if (raw) {
         if (raw === "bank") return { el, spec: { kind: "bank" } };
         if (raw === "new-set") return { el, spec: { kind: "new-set" } };
+        if (raw === "action") return { el, spec: { kind: "action" } };
         if (raw.startsWith("set:")) {
           return { el, spec: { kind: "set", color: raw.slice(4) } };
         }

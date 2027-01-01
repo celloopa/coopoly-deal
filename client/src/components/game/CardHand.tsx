@@ -18,10 +18,9 @@ interface CardHandProps {
   disabled?: boolean;
   needsDiscard?: boolean;
   onDragToBank?: (card: Card) => void;
-  /** Fired when the user drags a card onto a property-set drop zone. */
   onDropToProperty?: (card: Card, color: PropertyColor) => void;
-  /** Fired when the user drops a card on the "new set" drop zone. */
   onCreateNewSet?: (card: Card) => void;
+  onDropToAction?: (card: Card) => void;
   onDragStart?: (card: Card) => void;
   onDragEnd?: () => void;
   useSocialistTheme?: boolean;
@@ -43,6 +42,7 @@ export function CardHand({
   onDragToBank,
   onDropToProperty,
   onCreateNewSet,
+  onDropToAction,
   onDragStart,
   onDragEnd,
   useSocialistTheme = false,
@@ -67,9 +67,11 @@ export function CardHand({
         onDropToProperty?.(card, spec.color as PropertyColor);
       } else if (spec.kind === "new-set") {
         onCreateNewSet?.(card);
+      } else if (spec.kind === "action") {
+        onDropToAction?.(card);
       }
     },
-    [onDragToBank, onDropToProperty, onCreateNewSet],
+    [onDragToBank, onDropToProperty, onCreateNewSet, onDropToAction],
   );
 
   // ── Pointer-based card drag (mouse + touch) ───────────────────────
