@@ -1,6 +1,7 @@
 import { BellRing } from "lucide-react";
 import { CopyRoomLinkButton } from "../lobby/CopyRoomLinkButton";
 import { AsyncWaitingPopup } from "./AsyncWaitingPopup";
+import { RoomChatButton, RoomChatDrawer } from "./RoomChatDrawer";
 import type { TurnAlerts } from "../../hooks/usePushNotifications";
 import { GameRulesModal } from "../common/GameRulesModal";
 import { turnOrder } from "./layout/turnOrder";
@@ -76,6 +77,7 @@ interface GameTableProps {
   onRematch?: () => void;
   onReturnToLobby?: () => void;
   onNudge?: () => void;
+  onSendChat?: (text: string) => void;
   onGoHome?: () => void;
   onResign?: () => void;
   musicControls?: {
@@ -111,6 +113,7 @@ export function GameTable({
   onRematch,
   onReturnToLobby,
   onNudge,
+  onSendChat,
   onGoHome,
   onResign,
   musicControls,
@@ -253,14 +256,35 @@ export function GameTable({
   );
   const activeAlerts = hasResigned || isSpectating ? undefined : alerts;
   const waitingOnOthers = waitingIds.length ? waitingIds.some(id => id !== playerId) : !isMyTurn;
-  const nudge = activeAlerts && waitingOnOthers && onNudge ? (
-    <div className="flex items-center gap-2">
-      <button onClick={onNudge} className="flex items-center gap-1 rounded-full border border-[var(--surface-hairline)] bg-[var(--surface-inset)] px-3 py-2 text-xs font-bold text-[var(--accent)]">
-        <BellRing size={14} /> Nudge
-      </button>
-      <CopyRoomLinkButton roomCode={gameState.id} />
+  const [chatOpen, setChatOpen] = useState(false);
+  const messages = gameState.chatMessages ?? [];
+  const [seenMessages, setSeenMessages] = useState(messages);
+  const lastSeenId = seenMessages[seenMessages.length - 1]?.id;
+  const unreadChatCount = chatOpen
+    ? 0
+    : messages
+        .slice(messages.findIndex((message) => message.id === lastSeenId) + 1)
+        .filter((message) => message.playerId !== playerId).length;
+  function toggleChat(open: boolean) {
+    setSeenMessages(messages);
+    setChatOpen(open);
+  }
+  const showNudge = Boolean(activeAlerts && waitingOnOthers && onNudge);
+  const roomActions = (
+    <div className="flex items-center gap-1 sm:gap-2">
+      {showNudge && (
+        <button onClick={onNudge} className="flex items-center gap-1 rounded-full border border-(--surface-hairline) bg-(--surface-inset) px-2 py-2 text-xs font-bold text-(--accent) sm:px-3">
+          <BellRing size={14} /> Nudge
+        </button>
+      )}
+      <RoomChatButton onOpen={() => toggleChat(true)} unread={unreadChatCount} />
+      {showNudge && (
+        <div className="max-sm:[&>button]:text-[0px]! max-sm:[&>button]:gap-0! max-sm:[&>button]:px-2!">
+          <CopyRoomLinkButton roomCode={gameState.id} />
+        </div>
+      )}
     </div>
-  ) : null;
+  );
 
   const [isDiscarding, setIsDiscarding] = useState(false);
 
@@ -678,12 +702,14 @@ export function GameTable({
           playerId={playerId}
           alerts={activeAlerts}
           onNudge={onNudge}
+          onOpenChat={() => toggleChat(true)}
+          unreadChatCount={unreadChatCount}
           onDismiss={() => setDismissedWaitKey(asyncWaitKey)}
         />
       )}
       <TopBar
         alerts={activeAlerts}
-        nudge={nudge}
+        nudge={roomActions}
         summary={docked ? null : summary}
         roomCode={gameState.id}
         compact={layoutMode === "compact"}
@@ -706,7 +732,21 @@ export function GameTable({
         }
       />
 
-      {layoutMode === "table" && nudge && <div className="h-10 shrink-0" />}
+      {!activeAlerts && (
+        <div className={`absolute right-3 z-30 flex h-10 items-center ${layoutMode === "compact" ? "top-12" : "top-14"}`}>
+          {roomActions}
+        </div>
+      )}
+      {chatOpen && (
+        <RoomChatDrawer
+          gameState={gameState}
+          playerId={playerId}
+          isSpectating={isSpectating}
+          onSend={onSendChat}
+          onClose={() => toggleChat(false)}
+        />
+      )}
+      {layoutMode === "table" && <div className="h-10 shrink-0" />}
       {/* Game area — branches on layout mode */}
       {layoutMode === "table" ? (
         <GameTableDesktop
@@ -729,7 +769,7 @@ export function GameTable({
       ) : (
         <>
           <div
-            className={activeAlerts ? "relative mt-10 min-h-0 flex-1" : "contents"}
+            className="relative mt-10 min-h-0 flex-1"
             onPointerDownCapture={(event) => {
               compactMouseDown.current = event.pointerType === "mouse";
             }}

@@ -251,7 +251,16 @@ export type TurnEvent = { actor: string } & (
   | { kind: "no" | "counter" | "accepted" | "blocked" }
 );
 
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  text: string;
+  createdAt: number;
+}
+
 export interface GameState {
+  chatMessages?: ChatMessage[];
   lastCompletedAction?: { sourcePlayerId: string; sequence: number };
   openingRolls?: { player: string; value: number }[][];
   turnHistory?: { player: string; events: TurnEvent[] }[];
@@ -368,6 +377,7 @@ export interface MyGameSummary {
 }
 
 export type ClientMessage =
+  | { type: "SEND_CHAT"; payload: { text: string } }
   | { type: "NUDGE" }
   | { type: "SET_READY"; payload: { ready: boolean } }
   | {
@@ -495,6 +505,7 @@ export interface ServerNotice {
 }
 
 export type ServerMessage =
+  | { type: "CHAT_MESSAGE"; payload: { message: ChatMessage } }
   | { type: "NUDGED"; payload: { by: string; targets: string[]; notified: number } }
   | {
       type: "ROOM_JOINED";

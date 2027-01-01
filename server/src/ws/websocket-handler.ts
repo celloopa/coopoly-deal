@@ -1,6 +1,7 @@
 import { PushService } from "../push/web-push.ts";
 import type { ServerWebSocket } from "bun";
 import {
+  type ChatMessage,
   type ClientMessage,
   type ServerMessage,
   GamePhase,
@@ -52,6 +53,7 @@ export function createWebSocketHandlers(
   notices?: NoticeService,
   pushService = new PushService(),
 ) {
+  const chatTimes = new Map<string, number[]>();
   function send(ws: GameWebSocket, message: ServerMessage): void {
     ws.send(JSON.stringify(message));
   }
@@ -236,6 +238,7 @@ export function createWebSocketHandlers(
     try { pushService.pruneRoom(roomCode); }
     catch (err) { console.error("[push] Cleanup failed", err); }
     for (const id of playerIds) {
+      chatTimes.delete(id);
       playerSockets.delete(id);
     }
     for (const sock of spectatorSockets.get(roomCode) ?? []) {
@@ -266,6 +269,10 @@ export function createWebSocketHandlers(
         throw new Error("Seat opened in another tab");
       }
       switch (msg.type) {
+        case "SEND_CHAT":
+          handleSendChat(ws, msg.payload?.text);
+          break;
+
         case "NUDGE":
           void handleNudge(ws).catch(err => send(ws, {
             type: "ERROR", payload: { message: err.message ?? "Nudge failed" },
@@ -438,6 +445,44 @@ export function createWebSocketHandlers(
         payload: { message: err.message ?? "Unknown error" },
       });
     }
+  }
+
+  function handleSendChat(ws: GameWebSocket, raw: unknown): void {
+    const { roomCode, playerId, spectatingRoom } = ws.data;
+    if (!roomCode || !playerId || spectatingRoom) {
+      throw new Error("Join a room to chat");
+    }
+    const game = roomManager.getRoom(roomCode);
+    const player = game?.players.find((p) => p.id === playerId);
+    if (!game || !player || player.resigned || player.isBot) {
+      throw new Error("Only active players can chat");
+    }
+
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (!text || text.length > 400) {
+      throw new Error("Chat messages must be 1 to 400 characters");
+    }
+
+    const now = Date.now();
+    const recent = (chatTimes.get(playerId) ?? []).filter((time) => now - time < 5000);
+    if (recent.length >= 6) throw new Error("Chat limit reached. Try again shortly");
+    recent.push(now);
+    chatTimes.set(playerId, recent);
+
+    const message: ChatMessage = {
+      id: crypto.randomUUID(),
+      playerId: player.id,
+      playerName: player.name,
+      text,
+      createdAt: now,
+    };
+    game.chatMessages = [...(game.chatMessages ?? []), message].slice(-150);
+    game.lastActivityAt = now;
+    if (game.settings.asyncMode && !player.connected) {
+      player.connected = true;
+    }
+    roomManager.persistRoomIfAsync(roomCode);
+    broadcastToRoom(roomCode, { type: "CHAT_MESSAGE", payload: { message } });
   }
 
   function handleJoinRoom(
@@ -1143,6 +1188,7 @@ export function createWebSocketHandlers(
     if (playerId && playerSockets.get(playerId) !== ws) return;
 
     if (playerId) {
+      chatTimes.delete(playerId);
       playerSockets.delete(playerId);
     }
     if (!roomCode || !playerId) return;
@@ -1189,6 +1235,7 @@ export function createWebSocketHandlers(
   function handleLeaveRoom(ws: GameWebSocket): void {
     const { playerId, roomCode } = ws.data;
     if (!playerId || !roomCode) return;
+    chatTimes.delete(playerId);
     if (playerSockets.get(playerId) === ws) playerSockets.delete(playerId);
     // Detach first, so the close that follows has nothing left to act on.
     ws.data.playerId = null;

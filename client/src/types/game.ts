@@ -248,6 +248,14 @@ export type TurnEvent = { actor: string } & (
   | { kind: "no" | "counter" | "accepted" | "blocked" }
 );
 
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  text: string;
+  createdAt: number;
+}
+
 export interface AsyncWaitEntry {
   playerId: string;
   playerName: string;
@@ -258,6 +266,7 @@ export interface AsyncWaitEntry {
 }
 
 export interface ClientGameState {
+  chatMessages?: ChatMessage[];
   lastCompletedAction?: { sourcePlayerId: string; sequence: number };
   openingRolls?: { player: string; value: number }[][];
   turnHistory?: { player: string; events: TurnEvent[] }[];
@@ -600,10 +609,12 @@ export interface MyGameSummary {
 }
 
 export type ClientMessage =
+  | { type: "SEND_CHAT"; payload: { text: string } }
   | { type: "NUDGE" }
   | { type: "SET_PRESENCE"; payload: { visible: boolean } };
 
 export type ServerMessage =
+  | { type: "CHAT_MESSAGE"; payload: { message: ChatMessage } }
   | { type: "NUDGED"; payload: { by: string; targets: string[]; notified: number } }
   | {
       type: "ROOM_JOINED";

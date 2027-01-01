@@ -182,6 +182,17 @@ function AppMain() {
           break;
         }
 
+        case "CHAT_MESSAGE": {
+          const store = useGameStore.getState();
+          const state = store.gameState;
+          const { message } = msg.payload;
+          const messages = state?.chatMessages ?? [];
+          if (state && !messages.some((entry) => entry.id === message.id)) {
+            store.setGameState({ ...state, chatMessages: [...messages, message].slice(-150) });
+          }
+          break;
+        }
+
         case "GAME_STATE_UPDATE": {
           // Read the previous socket update, even if React batched several frames.
           const previous = useGameStore.getState();
@@ -808,8 +819,10 @@ function AppMain() {
           element={
             gameState && playerId ? (
               <GameTable
+                key={gameState.id}
                 alerts={alerts}
                 onNudge={handleNudge}
+                onSendChat={(text) => send({ type: "SEND_CHAT", payload: { text } })}
                 gameState={gameState}
                 playerId={playerId}
                 sessionStats={sessionStats}

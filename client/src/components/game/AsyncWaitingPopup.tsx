@@ -3,6 +3,7 @@ import { Bell, BellOff, BellRing, CheckCircle2, Clock, Radio, X } from "lucide-r
 import type { TurnAlerts } from "../../hooks/usePushNotifications";
 import type { AsyncWaitEntry, ClientGameState } from "../../types/game";
 import { CopyRoomLinkButton } from "../lobby/CopyRoomLinkButton";
+import { RoomChatButton } from "./RoomChatDrawer";
 
 const NUDGE_COOLDOWN_MS = 15 * 60 * 1000;
 
@@ -10,6 +11,8 @@ interface AsyncWaitingPopupProps {
   gameState: ClientGameState;
   playerId: string;
   alerts?: TurnAlerts;
+  onOpenChat?: () => void;
+  unreadChatCount?: number;
   onNudge?: () => void;
   onDismiss: () => void;
 }
@@ -28,6 +31,8 @@ export function AsyncWaitingPopup({
   gameState,
   playerId,
   alerts,
+  onOpenChat,
+  unreadChatCount = 0,
   onNudge,
   onDismiss,
 }: AsyncWaitingPopupProps) {
@@ -184,6 +189,7 @@ export function AsyncWaitingPopup({
               {recentlyNudged ? `Nudged (${nudgeRemainingMin}m)` : "Nudge"}
             </button>
           )}
+          {onOpenChat && <RoomChatButton onOpen={onOpenChat} unread={unreadChatCount} />}
           <CopyRoomLinkButton roomCode={gameState.id} />
           <button
             type="button"
