@@ -14,6 +14,7 @@ interface CardHandProps {
   cards: Card[];
   onCardClick: (card: Card) => void;
   selectedCardId: string | null;
+  highlightedCardIds?: string[];
   shakingCardId?: string | null;
   disabled?: boolean;
   needsDiscard?: boolean;
@@ -36,6 +37,7 @@ export function CardHand({
   cards,
   onCardClick,
   selectedCardId,
+  highlightedCardIds,
   shakingCardId,
   disabled,
   needsDiscard,
@@ -165,31 +167,41 @@ export function CardHand({
     return () => window.removeEventListener("resize", updateScale);
   }, [numCards, maxCardsInRow, containerWidth, fanMode]);
 
-  // ───────── Fan rendering (HoverFanHand desktop / DragPeekHand mobile) ─────
+  const highlightedSet = highlightedCardIds?.length ? new Set(highlightedCardIds) : null;
+
   if (fanMode) {
-    const items: HandRenderItem[] = cards.map((card) => ({
-      id: card.id,
-      legal: !disabled,
-      draggable,
-      onClick: () => {
-        if (!dragged.current) onCardClick(card);
-      },
-      onPointerDown: draggable
-        ? (e: React.PointerEvent) => startDrag(e, card)
-        : undefined,
-      node: (
-        <div className={card.id === shakingCardId ? "animate-shake" : undefined}>
-          <GameCard
-            card={card}
-            selected={card.id === selectedCardId}
-            disabled={disabled}
-            useSocialistTheme={useSocialistTheme}
-            width={fanCardWidth}
-            disableHover
-          />
-        </div>
-      ),
-    }));
+    const items: HandRenderItem[] = cards.map((card) => {
+      const isNew = Boolean(highlightedSet?.has(card.id));
+      return {
+        id: card.id,
+        legal: !disabled,
+        draggable,
+        onClick: () => {
+          if (!dragged.current) onCardClick(card);
+        },
+        onPointerDown: draggable
+          ? (e: React.PointerEvent) => startDrag(e, card)
+          : undefined,
+        node: (
+          <div
+            className={`${card.id === shakingCardId ? "animate-shake " : ""}${
+              isNew
+                ? "rounded-[var(--r-card,8px)] ring-2 ring-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.65)]"
+                : ""
+            }`}
+          >
+            <GameCard
+              card={card}
+              selected={card.id === selectedCardId}
+              disabled={disabled}
+              useSocialistTheme={useSocialistTheme}
+              width={fanCardWidth}
+              disableHover
+            />
+          </div>
+        ),
+      };
+    });
 
     // Route a DragPeekHand touch-drop spec → the same dispatch.
     const handleTouchDrop = (item: HandRenderItem, spec: TouchDropSpec) => {
@@ -284,6 +296,11 @@ export function CardHand({
                     }
                   >
                     <div
+                      className={
+                        highlightedSet?.has(card.id)
+                          ? "rounded-[var(--r-card,8px)] ring-2 ring-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.65)]"
+                          : undefined
+                      }
                       style={{
                         transform: `scale(${scale})`,
                         transformOrigin: "top left",

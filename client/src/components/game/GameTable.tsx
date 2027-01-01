@@ -164,8 +164,26 @@ export function GameTable({
   const headerRef = useRef<HTMLDivElement>(null);
   const turnControlsRef = useRef<HTMLDivElement>(null);
   const cardHandRef = useRef<HTMLDivElement>(null);
-  const prevHandIdsRef = useRef<Set<string> | null>(null);
-  const prevTurnMarkerRef = useRef<string>("");
+  const [highlightedCardIds, setHighlightedCardIds] = useState<string[]>(() => {
+    const initialMe = gameState.players.find((p) => p.id === playerId);
+    const initialHand = initialMe?.hand ?? [];
+    if (
+      gameState.turn?.playerId === playerId &&
+      (gameState.turn?.cardsPlayed ?? 0) === 0 &&
+      initialHand.length > 0
+    ) {
+      const count = Math.min(initialHand.length, gameState.settings.drawCardsPerTurn);
+      return initialHand.slice(-count).map((c) => c.id);
+    }
+    return [];
+  });
+  const [drawTracker, setDrawTracker] = useState<{
+    turnMarker: string;
+    handIds: string[];
+  }>(() => ({
+    turnMarker: `${gameState.startedAt ?? ""}:${gameState.turnHistory?.length ?? 0}:${gameState.turn?.playerId ?? ""}`,
+    handIds: (gameState.players.find((p) => p.id === playerId)?.hand ?? []).map((c) => c.id),
+  }));
 
   const me = gameState.players.find((p) => p.id === playerId);
 
@@ -207,16 +225,42 @@ export function GameTable({
   const opponents = orderedPlayers.filter((p) => p.id !== playerId);
   const isMyTurn = gameState.turn?.playerId === playerId;
   const turnMarker = `${gameState.startedAt ?? ""}:${gameState.turnHistory?.length ?? 0}:${gameState.turn?.playerId ?? ""}`;
+  const currentHandIds = (me?.hand ?? []).map((c) => c.id);
+  const handChanged =
+    currentHandIds.length !== drawTracker.handIds.length ||
+    currentHandIds.some((id, index) => drawTracker.handIds[index] !== id);
+  if (drawTracker.turnMarker !== turnMarker || handChanged) {
+    const prevSet = new Set(drawTracker.handIds);
+    const currentSet = new Set(currentHandIds);
+    const added = currentHandIds.filter((id) => !prevSet.has(id));
+    if (!isMyTurn) {
+      setHighlightedCardIds([]);
+    } else if (drawTracker.turnMarker !== turnMarker) {
+      const turnDraws =
+        added.length > 0
+          ? added
+          : (gameState.turn?.cardsPlayed ?? 0) === 0
+            ? currentHandIds.slice(-Math.min(currentHandIds.length, gameState.settings.drawCardsPerTurn))
+            : [];
+      setHighlightedCardIds(turnDraws);
+    } else {
+      const kept = highlightedCardIds.filter((id) => currentSet.has(id));
+      setHighlightedCardIds(added.length > 0 ? [...kept, ...added] : kept);
+    }
+    setDrawTracker({ turnMarker, handIds: currentHandIds });
+  }
+  const prevToastHandRef = useRef<Set<string> | null>(null);
+  const prevToastTurnRef = useRef<string>("");
   useEffect(() => {
     const hand = me?.hand;
     if (!hand) return;
     const nextIds = new Set(hand.map((c) => c.id));
     if (
       isMyTurn &&
-      prevHandIdsRef.current &&
-      prevTurnMarkerRef.current === turnMarker
+      prevToastHandRef.current &&
+      prevToastTurnRef.current === turnMarker
     ) {
-      const drawn = hand.filter((c) => !prevHandIdsRef.current!.has(c.id));
+      const drawn = hand.filter((c) => !prevToastHandRef.current!.has(c.id));
       if (drawn.length > 0) {
         const names = drawn.map((card) => {
           if (card.type === CardType.Money) return `$${card.value}M`;
@@ -228,8 +272,8 @@ export function GameTable({
         setToast(`Drew ${drawn.length} ${drawn.length === 1 ? "card" : "cards"}: ${names.join(", ")}`);
       }
     }
-    prevHandIdsRef.current = nextIds;
-    prevTurnMarkerRef.current = turnMarker;
+    prevToastHandRef.current = nextIds;
+    prevToastTurnRef.current = turnMarker;
   }, [me?.hand, isMyTurn, turnMarker, t, useSocialistTheme, setToast]);
   // If the turn ends while a dialog/prompt is open (e.g. the player
   // started picking targets for a Force Deal but ran out the clock),
@@ -700,6 +744,7 @@ export function GameTable({
         paused={resumeIn > 0 || gameState.turn?.pausedTimeLeft != null}
         timeLeft={timeLeft}
         selectedCard={selectedCard ?? armedCard}
+        highlightedCardIds={highlightedCardIds}
         shakingCardId={shakingCardId}
         onEndTurn={handleEndTurn}
         onCardClick={handleHandCardTap}
@@ -821,6 +866,7 @@ export function GameTable({
             playerId={playerId}
             draggingCard={draggingCard}
             selectedCard={selectedCard ?? armedCard}
+            highlightedCardIds={highlightedCardIds}
             shakingCardId={shakingCardId}
             needsDiscard={needsDiscard ?? false}
             onPlayToBank={onPlayToBank}

@@ -20,6 +20,7 @@ interface PlayerTurnBarProps {
   paused: boolean;
   timeLeft: number | null;
   selectedCard: Card | null;
+  highlightedCardIds?: string[];
   shakingCardId: string | null;
   onEndTurn: () => void;
   onCardClick: (card: Card) => void;
@@ -49,6 +50,7 @@ export function PlayerTurnBar({
   paused,
   timeLeft,
   selectedCard,
+  highlightedCardIds,
   shakingCardId,
   onEndTurn,
   onCardClick,
@@ -112,6 +114,7 @@ export function PlayerTurnBar({
           cards={me.hand ?? []}
           onCardClick={onCardClick}
           selectedCardId={selectedCard?.id ?? null}
+          highlightedCardIds={highlightedCardIds}
           shakingCardId={shakingCardId}
           disabled={!isMyTurn || turnPhase === TurnPhase.ActionPending}
           needsDiscard={needsDiscard}

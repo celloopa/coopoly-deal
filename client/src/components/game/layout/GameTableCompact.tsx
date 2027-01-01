@@ -48,6 +48,7 @@ interface GameTableCompactProps {
   playerId: string;
   draggingCard: Card | null;
   selectedCard: Card | null;
+  highlightedCardIds?: string[];
   shakingCardId: string | null;
   needsDiscard: boolean;
   onPlayToBank: (cardId: string) => void;
@@ -80,6 +81,7 @@ export function GameTableCompact({
   playerId,
   draggingCard,
   selectedCard,
+  highlightedCardIds,
   shakingCardId,
   needsDiscard,
   onPlayToBank,
@@ -470,6 +472,7 @@ export function GameTableCompact({
                   onCardClick(card);
                 }}
                 selectedCardId={selectedCard?.id ?? null}
+                highlightedCardIds={highlightedCardIds}
                 shakingCardId={shakingCardId}
                 disabled={!isMyTurn || responding}
                 needsDiscard={needsDiscard}
@@ -489,9 +492,7 @@ export function GameTableCompact({
       </div>
       {me && (
         <motion.button
-          layout
           type="button"
-          transition={{ duration: 0.2, ease: [0.22, 0.9, 0.32, 1] }}
           aria-expanded={handExpanded}
           aria-label={handExpanded ? "Close hand" : `Open hand (${me.hand?.length ?? 0} cards)`}
           title={handExpanded ? "Close hand" : "Open hand"}
@@ -501,9 +502,7 @@ export function GameTableCompact({
             setHandExpanded(!handExpanded);
           }}
           style={{
-            bottom: handExpanded
-              ? "calc(138px + env(safe-area-inset-bottom))"
-              : "max(0.75rem, env(safe-area-inset-bottom))",
+            bottom: "max(0.75rem, env(safe-area-inset-bottom))",
           }}
           className={`fixed right-3 z-30 grid size-12 cursor-pointer place-items-center rounded-full border shadow-xl backdrop-blur-md transition-colors active:scale-95 ${
             handExpanded
