@@ -16,7 +16,9 @@ import {
   PropertyColor as PropertyColorEnum,
   isPlayerWaitingForAction,
   isSetComplete,
+  getCardTypeLabel,
   getPropertyColorLabel,
+  getPropertyName,
 } from "../../types/game";
 import { useSoundSettings, useSoundManager } from "../../hooks/useSoundManager";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
@@ -162,6 +164,8 @@ export function GameTable({
   const headerRef = useRef<HTMLDivElement>(null);
   const turnControlsRef = useRef<HTMLDivElement>(null);
   const cardHandRef = useRef<HTMLDivElement>(null);
+  const prevHandIdsRef = useRef<Set<string> | null>(null);
+  const prevTurnMarkerRef = useRef<string>("");
 
   const me = gameState.players.find((p) => p.id === playerId);
 
@@ -202,6 +206,31 @@ export function GameTable({
   const waitingIds = orderedPlayers.filter(p => isPlayerWaitingForAction(gameState, p.id)).map(p => p.id);
   const opponents = orderedPlayers.filter((p) => p.id !== playerId);
   const isMyTurn = gameState.turn?.playerId === playerId;
+  const turnMarker = `${gameState.startedAt ?? ""}:${gameState.turnHistory?.length ?? 0}:${gameState.turn?.playerId ?? ""}`;
+  useEffect(() => {
+    const hand = me?.hand;
+    if (!hand) return;
+    const nextIds = new Set(hand.map((c) => c.id));
+    if (
+      isMyTurn &&
+      prevHandIdsRef.current &&
+      prevTurnMarkerRef.current === turnMarker
+    ) {
+      const drawn = hand.filter((c) => !prevHandIdsRef.current!.has(c.id));
+      if (drawn.length > 0) {
+        const names = drawn.map((card) => {
+          if (card.type === CardType.Money) return `$${card.value}M`;
+          if (card.type === CardType.Property && card.name) {
+            return getPropertyName(card.name, !!useSocialistTheme);
+          }
+          return getCardTypeLabel(t, card.type, !!useSocialistTheme);
+        });
+        setToast(`Drew ${drawn.length} ${drawn.length === 1 ? "card" : "cards"}: ${names.join(", ")}`);
+      }
+    }
+    prevHandIdsRef.current = nextIds;
+    prevTurnMarkerRef.current = turnMarker;
+  }, [me?.hand, isMyTurn, turnMarker, t, useSocialistTheme, setToast]);
   // If the turn ends while a dialog/prompt is open (e.g. the player
   // started picking targets for a Force Deal but ran out the clock),
   // close the dialog and toast a clear message instead of leaving an
