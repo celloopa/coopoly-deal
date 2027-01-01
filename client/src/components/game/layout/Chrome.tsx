@@ -4,9 +4,22 @@ import { ResponseBadge, BankTotal } from "./TableIndicators";
 // Decorative chrome that sits over the felt surface.
 
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft, Bell, BookOpen, Settings, Eye } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  BookOpen,
+  Check,
+  Copy,
+  Eye,
+  Flag,
+  History,
+  Menu,
+  Settings,
+  X,
+} from "lucide-react";
 import { useI18n } from "../../../i18n";
 import { GoldStar } from "../../ui/GoldStar";
+import { copyToClipboard, getJoinUrl } from "../../../utils/room-link";
 
 // ────────────────────────────────────────────────────────────────────
 // IconButton — small dark glass button (Music / Settings / nav arrows).
@@ -51,12 +64,14 @@ export function IconButton({ children, onClick, title }: IconButtonProps) {
 interface TopBarProps {
   alerts?: TurnAlerts;
   nudge?: ReactNode;
+  compactActions?: ReactNode;
   summary?: ReactNode;
   roomCode: string;
   compact?: boolean;
   useSocialistTheme?: boolean;
   onRules?: () => void;
   onSettings?: () => void;
+  onToggleHistory?: () => void;
   onResign?: () => void;
   onLeave?: () => void;
   onDevTools?: () => void;
@@ -69,12 +84,14 @@ interface TopBarProps {
 export function TopBar({
   alerts,
   nudge,
+  compactActions,
   summary,
   roomCode,
   compact = false,
   useSocialistTheme = false,
   onRules,
   onSettings,
+  onToggleHistory,
   onResign,
   onLeave,
   onDevTools,
@@ -85,6 +102,32 @@ export function TopBar({
 }: TopBarProps) {
   const { t } = useI18n();
   const [confirmResign, setConfirmResign] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+        setConfirmResign(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setConfirmResign(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
   const asyncControls = alerts && (
     <div className="flex items-center gap-2">
       <IconButton title="Home" onClick={onLeave}><ArrowLeft size={16} aria-label="Home" /></IconButton>
@@ -107,28 +150,24 @@ export function TopBar({
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: compact ? "0 14px" : "0 22px",
+        gap: compact ? 6 : 12,
+        padding: compact ? "0 10px" : "0 22px",
         zIndex: 30,
         background:
           "linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.0) 100%)",
       }}
     >
-      {alerts && (compact || nudge) && (
+      {!compact && alerts && nudge && (
         <div className="absolute inset-x-3 top-full flex h-10 items-center justify-between">
-          {compact && asyncControls}
           <div className="ml-auto">{nudge}</div>
         </div>
       )}
-      {/* minWidth/overflow: the header has a fixed height, so if the brand
-          wraps it spills out of the bar. Locales with a long resign label
-          (de "AUFGEBEN", pt-BR "DESISTIR") squeeze this group — let the
-          brand ellipsize instead of wrapping. */}
-      <div style={{ display: "flex", alignItems: "center", gap: alerts ? 6 : 12, minWidth: 0, overflow: "hidden" }}>
-        {!alerts && <div
+      <div style={{ display: "flex", alignItems: "center", gap: compact ? 6 : alerts ? 6 : 12, minWidth: 0, overflow: "hidden" }}>
+        {!compact && !alerts && <div
           style={{
             fontFamily: "var(--font-display)",
             fontWeight: 800,
-            fontSize: compact ? 16 : 19,
+            fontSize: 19,
             letterSpacing: "-0.02em",
             color: "#f5ead0",
             textShadow: "0 1px 0 rgba(0,0,0,0.5)",
@@ -137,7 +176,7 @@ export function TopBar({
             textOverflow: "ellipsis",
           }}
         >
-          {useSocialistTheme ? <><GoldStar size={compact ? 16 : 19} /> {t.socialist.title}</> : compact ? "Deal" : t.lobby.title}
+          {useSocialistTheme ? <><GoldStar size={19} /> {t.socialist.title}</> : t.lobby.title}
         </div>}
         <div
           style={{
@@ -154,7 +193,7 @@ export function TopBar({
         >
           {roomCode}
         </div>
-        {alerts && <span className="rounded-full bg-[var(--surface-inset)] px-2 py-1 text-[10px] font-semibold text-[var(--ink-muted)]">Async</span>}
+        {!compact && alerts && <span className="rounded-full bg-[var(--surface-inset)] px-2 py-1 text-[10px] font-semibold text-[var(--ink-muted)]">Async</span>}
         {!compact && asyncControls}
         {isSpectating && (
           <div
@@ -180,91 +219,267 @@ export function TopBar({
         )}
       </div>
       <div
+        ref={menuRef}
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 8,
+          gap: compact ? 6 : 8,
           position: "relative",
+          flexShrink: 0,
         }}
       >
-        {showDevTools && onDevTools && (
-          <button
-            onClick={onDevTools}
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: 12,
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              padding: "6px 10px",
-              background: "linear-gradient(180deg, #4a2a6a 0%, #2a1a3a 100%)",
-              color: "#f0d8ff",
-              border: "none",
-              borderRadius: 8,
-              boxShadow:
-                "inset 0 1px 0 rgba(255,200,255,0.18), 0 1px 0 rgba(0,0,0,0.5)",
-              cursor: "pointer",
-            }}
-          >
-            {t.game.dev}
-          </button>
-        )}
-        {onRules && <IconButton title={t.common.gameRules} onClick={onRules}>
-          <BookOpen size={16} />
-        </IconButton>}
-        {summary}
-        {onSettings && <IconButton title={t.game.settings} onClick={onSettings}>
-          <Settings size={14} />
-        </IconButton>}
-        {showResign && onResign && (
-          <button
-            onClick={() => setConfirmResign(true)}
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: 12,
-              fontWeight: 700,
-              // Tighter tracking + padding on compact so a long translated
-              // label ("AUFGEBEN", "ОТКАЗ") doesn't crowd out the brand.
-              letterSpacing: compact ? "0.06em" : "0.12em",
-              textTransform: "uppercase",
-              padding: compact ? "7px 10px" : "7px 14px",
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-              background: "linear-gradient(180deg, #4a1a1a 0%, #2a0e0e 100%)",
-              color: "#f0c8c8",
-              border: "none",
-              borderRadius: 8,
-              boxShadow:
-                "inset 0 1px 0 rgba(255,200,200,0.18), 0 1px 0 rgba(0,0,0,0.5), 0 4px 8px -2px rgba(0,0,0,0.5)",
-              cursor: "pointer",
-            }}
-          >
-            {t.game.resign}
-          </button>
-        )}
-        {showLeave && onLeave && (
-          <button
-            onClick={onLeave}
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: 12,
-              fontWeight: 700,
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              padding: "7px 14px",
-              background: "linear-gradient(180deg, #2a1a4a 0%, #160a2a 100%)",
-              color: "#e0d0ff",
-              border: "none",
-              borderRadius: 8,
-              boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.18), 0 1px 0 rgba(0,0,0,0.5)",
-              cursor: "pointer",
-            }}
-          >
-            {t.game.leave}
-          </button>
-        )}
-        {confirmResign && onResign && (
+        {compact ? (
+          <>
+            {compactActions}
+            {summary}
+            <button
+              type="button"
+              aria-label="Game menu"
+              aria-expanded={menuOpen}
+              onClick={() => {
+                setMenuOpen((prev) => !prev);
+                setConfirmResign(false);
+              }}
+              className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-(--surface-hairline) bg-black/40 text-(--ink-primary) hover:border-(--accent)"
+            >
+              {menuOpen ? <X size={16} /> : <Menu size={16} />}
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="deal-surface-popover absolute top-full right-0 z-50 mt-2 w-56 rounded-xl border border-(--surface-hairline-strong) p-1.5 shadow-2xl"
+              >
+                {(alerts || showLeave) && onLeave && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onLeave();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-(--ink-primary) hover:bg-white/8"
+                  >
+                    <ArrowLeft size={15} className="text-(--ink-secondary)" />
+                    <span>{alerts ? "Home · Your Games" : t.game.leave}</span>
+                  </button>
+                )}
+                {alerts && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={alerts.status === "loading"}
+                    onClick={() => alerts.toggle()}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-(--ink-primary) hover:bg-white/8 disabled:opacity-50"
+                  >
+                    <Bell size={15} className={alerts.status === "subscribed" ? "text-(--accent)" : "text-(--ink-secondary)"} />
+                    <span className="flex-1">Turn Alerts</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        alerts.status === "subscribed"
+                          ? "bg-amber-400/20 text-(--accent)"
+                          : "bg-white/8 text-(--ink-muted)"
+                      }`}
+                    >
+                      {alerts.status === "subscribed" ? "On" : "Off"}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    void copyToClipboard(getJoinUrl(roomCode)).then((ok) => {
+                      if (!ok) return;
+                      setLinkCopied(true);
+                      window.setTimeout(() => setLinkCopied(false), 1600);
+                    });
+                  }}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-(--ink-primary) hover:bg-white/8"
+                >
+                  {linkCopied ? (
+                    <Check size={15} className="text-emerald-300" />
+                  ) : (
+                    <Copy size={15} className="text-(--ink-secondary)" />
+                  )}
+                  <span>{linkCopied ? "Link copied!" : "Copy room link"}</span>
+                </button>
+                {onToggleHistory && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onToggleHistory();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-(--ink-primary) hover:bg-white/8"
+                  >
+                    <History size={15} className="text-(--ink-secondary)" />
+                    <span>Turn history</span>
+                  </button>
+                )}
+                {onRules && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onRules();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-(--ink-primary) hover:bg-white/8"
+                  >
+                    <BookOpen size={15} className="text-(--accent)" />
+                    <span>{t.common.gameRules}</span>
+                  </button>
+                )}
+                {onSettings && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSettings();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-(--ink-primary) hover:bg-white/8"
+                  >
+                    <Settings size={15} className="text-(--ink-secondary)" />
+                    <span>{t.game.settings}</span>
+                  </button>
+                )}
+                {showDevTools && onDevTools && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDevTools();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-purple-200 hover:bg-white/8"
+                  >
+                    <span>{t.game.dev}</span>
+                  </button>
+                )}
+                {showResign && onResign && (
+                  <>
+                    <div className="my-1 h-px bg-(--surface-hairline)" />
+                    {!confirmResign ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => setConfirmResign(true)}
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-bold text-red-300 hover:bg-red-500/15"
+                      >
+                        <Flag size={15} />
+                        <span>{t.game.resign}</span>
+                      </button>
+                    ) : (
+                      <div className="rounded-lg border border-red-400/25 bg-red-950/60 p-2.5">
+                        <div className="text-xs font-bold text-red-200">{t.game.resignConfirm}</div>
+                        <div className="mt-0.5 text-[11px] text-red-200/75">{t.game.resignDescription}</div>
+                        <div className="mt-2 flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmResign(false)}
+                            className="flex-1 cursor-pointer rounded-md bg-white/10 py-1.5 text-xs font-semibold text-white"
+                          >
+                            {t.common.cancel}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmResign(false);
+                              setMenuOpen(false);
+                              onResign();
+                            }}
+                            className="flex-1 cursor-pointer rounded-md bg-red-600 py-1.5 text-xs font-bold text-white"
+                          >
+                            {t.game.resign}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {showDevTools && onDevTools && (
+              <button
+                onClick={onDevTools}
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  padding: "6px 10px",
+                  background: "linear-gradient(180deg, #4a2a6a 0%, #2a1a3a 100%)",
+                  color: "#f0d8ff",
+                  border: "none",
+                  borderRadius: 8,
+                  boxShadow:
+                    "inset 0 1px 0 rgba(255,200,255,0.18), 0 1px 0 rgba(0,0,0,0.5)",
+                  cursor: "pointer",
+                }}
+              >
+                {t.game.dev}
+              </button>
+            )}
+            {onRules && <IconButton title={t.common.gameRules} onClick={onRules}>
+              <BookOpen size={16} />
+            </IconButton>}
+            {summary}
+            {onSettings && <IconButton title={t.game.settings} onClick={onSettings}>
+              <Settings size={14} />
+            </IconButton>}
+            {showResign && onResign && (
+              <button
+                onClick={() => setConfirmResign(true)}
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                  padding: "7px 14px",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                  background: "linear-gradient(180deg, #4a1a1a 0%, #2a0e0e 100%)",
+                  color: "#f0c8c8",
+                  border: "none",
+                  borderRadius: 8,
+                  boxShadow:
+                    "inset 0 1px 0 rgba(255,200,200,0.18), 0 1px 0 rgba(0,0,0,0.5), 0 4px 8px -2px rgba(0,0,0,0.5)",
+                  cursor: "pointer",
+                }}
+              >
+                {t.game.resign}
+              </button>
+            )}
+            {showLeave && onLeave && (
+              <button
+                onClick={onLeave}
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                  padding: "7px 14px",
+                  background: "linear-gradient(180deg, #2a1a4a 0%, #160a2a 100%)",
+                  color: "#e0d0ff",
+                  border: "none",
+                  borderRadius: 8,
+                  boxShadow:
+                    "inset 0 1px 0 rgba(255,255,255,0.18), 0 1px 0 rgba(0,0,0,0.5)",
+                  cursor: "pointer",
+                }}
+              >
+                {t.game.leave}
+              </button>
+            )}
+            {confirmResign && onResign && (
           <div
             style={{
               position: "absolute",
@@ -341,6 +556,8 @@ export function TopBar({
               </button>
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
     </div>

@@ -9,7 +9,7 @@ export function RoomChatButton({ onOpen, unread }: { onOpen: () => void; unread:
       type="button"
       aria-haspopup="dialog"
       onClick={onOpen}
-      className="flex shrink-0 items-center gap-1 rounded-full border border-(--surface-hairline) bg-(--surface-inset) px-2 py-2 text-xs font-bold text-(--ink-primary) transition hover:border-(--accent) sm:px-3"
+      className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-(--surface-hairline) bg-(--surface-inset) px-2.5 text-xs font-bold text-(--ink-primary) transition hover:border-(--accent) sm:px-3"
     >
       <MessageCircle size={14} className="text-(--accent)" />
       Chat

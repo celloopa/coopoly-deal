@@ -13,7 +13,6 @@ import { OpponentTables, OpponentView } from "./OpponentTables";
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Maximize2, Minimize2 } from "lucide-react";
 import { useHaptics } from "../../../hooks/useHaptics";
 import type {
   ClientGameState,
@@ -41,6 +40,8 @@ import {
 } from "./useGameTableState";
 
 interface GameTableCompactProps {
+  oppExpanded: boolean;
+  onToggleOppExpanded: () => void;
   waitingIds: string[];
   paused: boolean;
   timeLeft: number | null;
@@ -74,6 +75,8 @@ interface GameTableCompactProps {
 }
 
 export function GameTableCompact({
+  oppExpanded,
+  onToggleOppExpanded,
   waitingIds,
   paused,
   timeLeft,
@@ -120,7 +123,6 @@ export function GameTableCompact({
   } = useGameTableState(gameState, playerId);
 
   const yourTableRef = useRef<HTMLDivElement | null>(null);
-  const [oppExpanded, setOppExpanded] = useState(false);
 
   const turnPhase = gameState.turn?.phase;
   const cardsPlayed = gameState.turn?.cardsPlayed ?? 0;
@@ -251,17 +253,6 @@ export function GameTableCompact({
         isAllSelected={isAllSelected}
         onSelectAll={selectAll}
         onSelect={togglePlayer}
-        leadingAction={opponents.length > 0 ? (
-          <button
-            type="button"
-            aria-label={t.game.table}
-            aria-pressed={oppExpanded}
-            onClick={() => setOppExpanded((v) => !v)}
-            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full border border-(--surface-hairline) bg-(--surface-inset) text-(--ink-secondary) hover:text-(--accent)"
-          >
-            {oppExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-          </button>
-        ) : undefined}
         compact
         asyncMode={gameState.settings.asyncMode}
       />
@@ -301,7 +292,7 @@ export function GameTableCompact({
           players={opponents}
           waitingIds={waitingIds}
           expanded={oppExpanded}
-          onToggleExpand={() => setOppExpanded((v) => !v)}
+          onToggleExpand={onToggleOppExpanded}
         >
           <OpponentTables
             horizontal

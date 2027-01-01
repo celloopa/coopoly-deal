@@ -26,9 +26,10 @@ interface Props {
   onToggle: () => void;
   inline?: boolean;
   docked?: boolean;
+  hideTrigger?: boolean;
 }
 
-export function TurnSummary({ game, rolls, history, open, onToggle, inline, docked }: Props) {
+export function TurnSummary({ game, rolls, history, open, onToggle, inline, docked, hideTrigger }: Props) {
   const { t } = useI18n();
   const theme = !!useGameStore((s) => s.useSocialistTheme);
   const feed = useRef<HTMLDivElement>(null);
@@ -164,20 +165,22 @@ export function TurnSummary({ game, rolls, history, open, onToggle, inline, dock
 
   return (
     <>
-      <div className={inline ? "mb-2 flex items-center gap-1.5" : "contents"}>
-        <button
-          type="button"
-          title="Turn summary"
-          aria-label="Turn summary"
-          aria-expanded={open}
-          onClick={onToggle}
-          className={`flex items-center justify-center rounded-lg border cursor-pointer text-xs font-semibold ${inline ? "px-3 h-8 gap-2" : docked ? "h-7 px-2.5 gap-1.5" : "size-8 shrink-0"} ${open ? "border-amber-300/50 text-amber-200 bg-amber-400/15" : "border-(--surface-hairline) text-(--ink-secondary) hover:bg-(--surface-hover)"}`}
-        >
-          <History size={16} />
-          {docked ? "Last" : inline && "Turn summary"}
-        </button>
-        {inline && open && copyBtn}
-      </div>
+      {!hideTrigger && (
+        <div className={inline ? "mb-2 flex items-center gap-1.5" : "contents"}>
+          <button
+            type="button"
+            title="Turn summary"
+            aria-label="Turn summary"
+            aria-expanded={open}
+            onClick={onToggle}
+            className={`flex items-center justify-center rounded-lg border cursor-pointer text-xs font-semibold ${inline ? "px-3 h-8 gap-2" : docked ? "h-7 px-2.5 gap-1.5" : "size-8 shrink-0"} ${open ? "border-amber-300/50 text-amber-200 bg-amber-400/15" : "border-(--surface-hairline) text-(--ink-secondary) hover:bg-(--surface-hover)"}`}
+          >
+            <History size={16} />
+            {docked ? "Last" : inline && "Turn summary"}
+          </button>
+          {inline && open && copyBtn}
+        </div>
+      )}
       {open && (
         <aside
           aria-label="Turn summary"

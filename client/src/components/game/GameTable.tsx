@@ -1,4 +1,4 @@
-import { BellRing } from "lucide-react";
+import { BellRing, Maximize2, Minimize2 } from "lucide-react";
 import { CopyRoomLinkButton } from "../lobby/CopyRoomLinkButton";
 import { AsyncWaitingPopup } from "./AsyncWaitingPopup";
 import { RoomChatButton, RoomChatDrawer } from "./RoomChatDrawer";
@@ -131,6 +131,7 @@ export function GameTable({
   const { modal, open: openModal, close: closeModal } = useModalParam();
   const showSettings = modal === "settings";
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [oppExpanded, setOppExpanded] = useState(false);
   const [dismissedWaitKey, setDismissedWaitKey] = useState<string | null>(null);
   const [showDevTools, setShowDevTools] = useState(false);
   const [shakingCardId, setShakingCardId] = useState<string | null>(null);
@@ -343,6 +344,32 @@ export function GameTable({
     setChatOpen(open);
   }
   const showNudge = Boolean(activeAlerts && waitingOnOthers && onNudge);
+  const compactTopActions = (
+    <div className="flex items-center gap-1.5">
+      {showNudge && (
+        <button
+          type="button"
+          onClick={onNudge}
+          className="flex h-8 cursor-pointer items-center gap-1 rounded-full border border-(--surface-hairline) bg-(--surface-inset) px-2.5 text-xs font-bold text-(--accent)"
+        >
+          <BellRing size={13} />
+          Nudge
+        </button>
+      )}
+      <RoomChatButton onOpen={() => toggleChat(true)} unread={unreadChatCount} />
+      {opponents.length > 0 && (
+        <button
+          type="button"
+          aria-label={t.game.table}
+          aria-pressed={oppExpanded}
+          onClick={() => setOppExpanded((v) => !v)}
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-(--surface-hairline) bg-black/40 text-(--ink-secondary) hover:border-(--accent) hover:text-(--accent)"
+        >
+          {oppExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        </button>
+      )}
+    </div>
+  );
   const roomActions = (
     <div className="flex items-center gap-1 sm:gap-2">
       {showNudge && (
@@ -730,7 +757,17 @@ export function GameTable({
     handMode === "floating" || (handMode === "auto" && (me?.properties.length ?? 0) >= 4)
   );
   const docked = layoutMode === "table" && !!me;
-  const summary = <TurnSummary game={gameState} docked={docked} rolls={gameState.openingRolls} history={gameState.turnHistory} open={summaryOpen} onToggle={() => setSummaryOpen(v => !v)} />;
+  const summary = (
+    <TurnSummary
+      game={gameState}
+      docked={docked}
+      hideTrigger={layoutMode === "compact"}
+      rolls={gameState.openingRolls}
+      history={gameState.turnHistory}
+      open={summaryOpen}
+      onToggle={() => setSummaryOpen((v) => !v)}
+    />
+  );
 
   // Bottom bar (turn pill + end turn + hand) — shared across both layouts.
   const bottomBar = me ? (
@@ -789,12 +826,14 @@ export function GameTable({
       <TopBar
         alerts={activeAlerts}
         nudge={roomActions}
+        compactActions={compactTopActions}
         summary={docked ? null : summary}
         roomCode={gameState.id}
         compact={layoutMode === "compact"}
         useSocialistTheme={!!useSocialistTheme}
         onRules={() => openModal("rules")}
         onSettings={() => openModal("settings")}
+        onToggleHistory={() => setSummaryOpen((v) => !v)}
         onResign={onResign}
         onLeave={onGoHome}
         onDevTools={() => setShowDevTools(true)}
@@ -811,8 +850,8 @@ export function GameTable({
         }
       />
 
-      {!activeAlerts && (
-        <div className={`absolute right-3 z-30 flex h-10 items-center ${layoutMode === "compact" ? "top-12" : "top-14"}`}>
+      {layoutMode === "table" && !activeAlerts && (
+        <div className="absolute top-14 right-3 z-30 flex h-10 items-center">
           {roomActions}
         </div>
       )}
@@ -848,12 +887,14 @@ export function GameTable({
       ) : (
         <>
           <div
-            className="relative mt-10 min-h-0 flex-1"
+            className="contents"
             onPointerDownCapture={(event) => {
               compactMouseDown.current = event.pointerType === "mouse";
             }}
           >
           <GameTableCompact
+            oppExpanded={oppExpanded}
+            onToggleOppExpanded={() => setOppExpanded((v) => !v)}
             onCancelSelection={() => setArmedCardId(null)}
             onConfirmCard={(card) => {
               setArmedCardId(null);
