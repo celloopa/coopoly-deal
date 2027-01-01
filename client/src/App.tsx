@@ -778,6 +778,7 @@ function AppMain() {
                 onSetPublic={handleSetPublic}
                 onLeave={handleGoHome}
                 onCloseRoom={asyncMode ? handleCloseAsyncRoom : undefined}
+                onToggleReady={(ready) => send({ type: "SET_READY", payload: { ready } })}
                 musicControls={musicProps}
               />
             ) : joinGate

@@ -95,6 +95,7 @@ export class PushService {
   private readonly subscriptions: Record<string, PushSubscription[]>;
   private readonly waiting = new Map<string, Map<string, string>>();
   private readonly nudgedAt = new Map<string, number>();
+  private readonly readyNotified = new Map<string, string>();
   private readonly vapid?: Vapid;
   private readonly path: string;
 
@@ -198,6 +199,28 @@ export class PushService {
       prevKey?.get(playerId) !== next.get(playerId) &&
       !game.players.find(p => p.id === playerId)?.connected);
     await Promise.all(changed.map(target => this.deliver(game.id, target)));
+  }
+
+  async notifyHostAllReady(game: GameState) {
+    if (!this.isEnabled() || game.phase !== GamePhase.Waiting) return;
+    const host = game.players.find(p => !p.isBot);
+    if (!host || host.ready) return;
+    const needed = Math.max(2, game.settings.targetPlayers ?? 2);
+    if (game.players.length < needed) return;
+    const others = game.players.filter(p => p.id !== host.id);
+    if (!others.length || !others.every(p => p.isBot || p.ready === true)) return;
+    const sig = others.map(p => p.id).sort().join(",");
+    if (this.readyNotified.get(game.id) === sig) return;
+    this.readyNotified.set(game.id, sig);
+    const names = others.map(p => p.name).join(", ");
+    await this.deliver(game.id, {
+      playerId: host.id,
+      reason: "turn",
+      title: `Everyone is ready · Room ${game.id}`,
+      body: `${names} ${others.length === 1 ? "is" : "are"} ready to play. Tap to start!`,
+      url: `/room/${game.id}`,
+      tag: `deal-ready-${game.id}`,
+    });
   }
 
   async nudge(game: GameState, byPlayerId: string) {

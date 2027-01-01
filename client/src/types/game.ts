@@ -46,6 +46,7 @@ export interface Card {
 
 export interface GameSettings {
   asyncMode?: boolean;
+  targetPlayers?: number;
   maxHandSize: number;
   turnTimer: number;
   allowDuplicateSets: boolean;
@@ -166,6 +167,7 @@ export interface PropertySet {
 
 export interface ClientPlayer {
   resigned?: boolean;
+  ready?: boolean;
   id: string;
   name: string;
   handCount: number;
@@ -575,6 +577,7 @@ export interface MyGameSummary {
   roomCode: string;
   phase: GamePhase;
   asyncMode: boolean;
+  targetPlayers?: number;
   playerId: string;
   playerName: string;
   players: { id: string; name: string; connected: boolean; resigned?: boolean }[];

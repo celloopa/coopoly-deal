@@ -279,6 +279,10 @@ export function createWebSocketHandlers(
           handleStartGame(ws);
           break;
 
+        case "SET_READY":
+          handleSetReady(ws, msg.payload?.ready === true);
+          break;
+
         case "PLAY_CARD_TO_BANK":
           handlePlayCardToBank(ws, msg.payload.cardId);
           break;
@@ -501,10 +505,7 @@ export function createWebSocketHandlers(
     sendStateToAll(roomCode);
   }
 
-  function handleStartGame(ws: GameWebSocket): void {
-    const { roomCode } = ws.data;
-    if (!roomCode) throw new Error("Not in a game");
-
+  function startRoomGame(roomCode: string): void {
     roomManager.startGame(roomCode);
     broadcastToRoom(roomCode, { type: "GAME_STARTED" });
     sendStateToAll(roomCode);
@@ -518,6 +519,41 @@ export function createWebSocketHandlers(
     });
 
     checkBotTurn(roomCode);
+  }
+
+  function maybeAutoStartWhenReady(roomCode: string): boolean {
+    const game = roomManager.getRoom(roomCode);
+    if (!game || game.phase !== GamePhase.Waiting) return false;
+    const needed = Math.max(2, game.settings.targetPlayers ?? 2);
+    if (game.players.length < needed) return false;
+    if (!game.players.every((p) => p.isBot || p.ready === true)) return false;
+    startRoomGame(roomCode);
+    return true;
+  }
+
+  function handleStartGame(ws: GameWebSocket): void {
+    const { roomCode } = ws.data;
+    if (!roomCode) throw new Error("Not in a game");
+    startRoomGame(roomCode);
+  }
+
+  function handleSetReady(ws: GameWebSocket, ready: boolean): void {
+    const { roomCode, playerId } = ws.data;
+    if (!roomCode || !playerId) throw new Error("Not in a game");
+
+    const game = roomManager.getRoom(roomCode);
+    if (!game) throw new Error("Game not found");
+    if (game.phase !== GamePhase.Waiting) return;
+
+    const player = game.players.find((p) => p.id === playerId);
+    if (!player) throw new Error("Player not found in game");
+
+    player.ready = ready;
+    game.lastActivityAt = Date.now();
+    if (!maybeAutoStartWhenReady(roomCode)) {
+      sendStateToAll(roomCode);
+      void push.notifyHostAllReady(game);
+    }
   }
 
   function handlePlayCardToBank(ws: GameWebSocket, cardId: string): void {
@@ -690,12 +726,16 @@ export function createWebSocketHandlers(
     const botName = getRandomBotName(usedNames);
     const bot = roomManager.getEngine().addPlayer(game, botName);
     bot.isBot = true;
+    bot.ready = true;
 
     broadcastToRoom(roomCode, {
       type: "PLAYER_JOINED",
       payload: { playerName: bot.name, playerId: bot.id },
     });
-    sendStateToAll(roomCode);
+    if (!maybeAutoStartWhenReady(roomCode)) {
+      sendStateToAll(roomCode);
+      void push.notifyHostAllReady(game);
+    }
   }
 
   function handleRemovePlayer(
@@ -924,8 +964,14 @@ export function createWebSocketHandlers(
     const wasAsync = game.settings.asyncMode;
     const updated = sanitizeSettings({ ...game.settings, ...settings });
     game.settings = { ...game.settings, ...updated };
+    if ("targetPlayers" in settings && settings.targetPlayers === undefined) {
+      delete game.settings.targetPlayers;
+    }
     if (wasAsync && !game.settings.asyncMode) roomManager.persist();
-    sendStateToAll(roomCode);
+    if (!maybeAutoStartWhenReady(roomCode)) {
+      sendStateToAll(roomCode);
+      void push.notifyHostAllReady(game);
+    }
   }
 
   function handleSetRoomVisibility(ws: GameWebSocket, isPublic: boolean): void {
@@ -1005,6 +1051,9 @@ export function createWebSocketHandlers(
     if (!game) throw new Error("Game not found");
 
     roomManager.getEngine().returnToLobby(game);
+    for (const p of game.players) {
+      p.ready = Boolean(p.isBot);
+    }
     broadcastToRoom(roomCode, { type: "RETURNED_TO_LOBBY" });
     sendStateToAll(roomCode);
   }

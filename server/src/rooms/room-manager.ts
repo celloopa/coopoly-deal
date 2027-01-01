@@ -462,6 +462,7 @@ export class RoomManager {
       const name = (id?: string | null) => game.players.find(p => p.id === id)?.name ?? null;
       games.push({
         roomCode: game.id, phase: game.phase, asyncMode: !!game.settings.asyncMode,
+        targetPlayers: game.settings.targetPlayers,
         playerId: seat.id, playerName: seat.name,
         players: game.players.map(({ id, name, connected, resigned }) => ({ id, name, connected, resigned })),
         turnPlayerName: name(game.turn?.playerId),

@@ -184,7 +184,7 @@ export function LobbyScreen({
                 const opponents = game.players.filter(p => p.id !== game.playerId).map(p => p.name);
                 const waiting = game.waitingOnNames.join(", ") || game.turnPlayerName;
                 const label = finished ? (game.winnerName ? game.winnerName + " won" : "Finished")
-                  : inLobby ? `In lobby · ${game.players.length}/6`
+                  : inLobby ? `In lobby · ${game.players.length}/${game.targetPlayers ?? 6}`
                   : game.waitingOnMe ? (game.waitingReason === "turn" ? "Your turn" : "Respond")
                   : waiting ? "Waiting on " + waiting : "In lobby";
                 return (

@@ -6,7 +6,7 @@ import type { TurnAlerts } from "../../hooks/usePushNotifications";
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ArrowLeft, Globe } from "lucide-react";
+import { X, ArrowLeft, Globe, Check, UserPlus } from "lucide-react";
 import type { ClientGameState } from "../../types/game";
 import { MusicControls } from "../common/MusicControls";
 import { GameRulesModal } from "../common/GameRulesModal";
@@ -35,6 +35,7 @@ interface WaitingRoomProps {
   onSetPublic?: (isPublic: boolean) => void;
   onLeave: () => void;
   onCloseRoom?: () => void;
+  onToggleReady?: (ready: boolean) => void;
   musicControls?: {
     isPlaying: boolean;
     onToggle: () => void;
@@ -69,6 +70,7 @@ export function WaitingRoom({
   onSetPublic,
   onLeave,
   onCloseRoom,
+  onToggleReady,
   musicControls,
 }: WaitingRoomProps) {
   const { t } = useI18n();
@@ -322,7 +324,7 @@ export function WaitingRoom({
                   : t.waiting.players}
               </span>
               <span>
-                {gameState.players.length} / 6
+                {gameState.players.length} / {Math.max(gameState.players.length, gameState.settings.targetPlayers ?? 6)}
               </span>
             </div>
 
@@ -331,6 +333,7 @@ export function WaitingRoom({
                 const color = AVATAR_PALETTE[i % AVATAR_PALETTE.length];
                 const isMe = player.id === playerId;
                 const isHostRow = i === 0 && !player.isBot;
+                const isReady = Boolean(player.isBot || player.ready);
                 const tag = player.isBot
                   ? t.waiting.cpu
                   : isHostRow
@@ -406,6 +409,16 @@ export function WaitingRoom({
                         {tag}
                       </span>
                     </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                        isReady
+                          ? "border border-emerald-400/35 bg-emerald-400/15 text-emerald-200"
+                          : "border border-white/10 bg-white/5 text-[var(--ink-muted)]"
+                      }`}
+                    >
+                      {isReady && <Check className="h-3 w-3" aria-hidden />}
+                      {isReady ? "Ready" : "Waiting"}
+                    </span>
                     {isHost && !isHostRow && onRemovePlayer && (
                       <button
                         onClick={() => onRemovePlayer(player.id)}
@@ -435,6 +448,42 @@ export function WaitingRoom({
                   </motion.div>
                 );
               })}
+              {Array.from(
+                { length: Math.max(0, (gameState.settings.targetPlayers ?? 0) - gameState.players.length) },
+                (_, slotIdx) => {
+                  const target = gameState.settings.targetPlayers ?? gameState.players.length;
+                  const nextTarget = target - 1 <= Math.max(2, gameState.players.length)
+                    ? undefined
+                    : target - 1;
+                  return (
+                    <motion.div
+                      key={`open-slot-${slotIdx}`}
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -8 }}
+                      className="my-1 flex items-center gap-2.5 rounded-lg border border-dashed border-white/15 bg-white/[0.02] px-2.5 py-2"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dashed border-white/20 text-[var(--ink-muted)]">
+                        <UserPlus className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--ink-muted)]">
+                        Open slot · Waiting for player…
+                      </span>
+                      {isHost && (
+                        <button
+                          type="button"
+                          onClick={() => onUpdateSettings({ ...gameState.settings, targetPlayers: nextTarget })}
+                          title="Remove open slot"
+                          aria-label="Remove open slot"
+                          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </motion.div>
+                  );
+                },
+              )}
             </AnimatePresence>
           </div>
 
@@ -484,46 +533,73 @@ export function WaitingRoom({
             </div>
           )}
 
-          {isHost ? (
-            <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-              <SecondaryButton
-                onClick={onAddBot}
-                disabled={gameState.players.length >= 6}
-                size="md"
-                style={{ flex: 1 }}
-              >
-                + {t.waiting.addBot}
-              </SecondaryButton>
-              <PrimaryButton
-                onClick={onStartGame}
-                disabled={!canStart}
-                size="md"
-                style={{ flex: 1 }}
-              >
-                {canStart
-                  ? t.waiting.startGame
-                  : s
-                    ? t.socialist.needPlayers
-                    : t.waiting.needPlayers}
-              </PrimaryButton>
-            </div>
-          ) : (
-            <p
-              style={{
-                marginTop: 14,
-                textAlign: "center",
-                fontFamily: "var(--font-mono)",
-                fontSize: 11,
-                letterSpacing: "0.08em",
-                color: "rgba(245,234,208,0.55)",
-                textTransform: "uppercase",
-              }}
-            >
-              {s
-                ? t.socialist.waitingForMore
-                : t.waiting.waitingForMore}
-            </p>
-          )}
+          {(() => {
+            const me = gameState.players.find((p) => p.id === playerId);
+            const myReady = Boolean(me?.ready);
+            const reservedSlots = Math.max(0, (gameState.settings.targetPlayers ?? 0) - gameState.players.length);
+            const totalTarget = Math.max(2, gameState.settings.targetPlayers ?? gameState.players.length);
+            const readyCount = gameState.players.filter((p) => p.isBot || p.ready).length;
+            const totalSeats = Math.max(gameState.players.length, gameState.settings.targetPlayers ?? 0);
+            const canAddSlot = isHost && totalSeats < 6;
+            const nextSlotTarget = Math.min(6, Math.max(2, gameState.players.length, gameState.settings.targetPlayers ?? 0) + 1);
+            return (
+              <div className="mt-3.5 flex flex-col gap-2">
+                {onToggleReady && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleReady(!myReady)}
+                    aria-pressed={myReady}
+                    className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-colors ${
+                      myReady
+                        ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30"
+                        : "border-amber-300/45 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25"
+                    }`}
+                  >
+                    <Check className="h-4 w-4" aria-hidden />
+                    <span>{myReady ? "Ready ✓ (tap to cancel)" : "Ready Up"}</span>
+                  </button>
+                )}
+                <p className="text-center font-mono text-[10px] tracking-wider text-[var(--ink-muted)] uppercase">
+                  {readyCount}/{totalTarget} ready
+                  {reservedSlots > 0
+                    ? ` · waiting on ${reservedSlots} open ${reservedSlots === 1 ? "slot" : "slots"}`
+                    : " · auto-starts when all ready"}
+                </p>
+                {isHost && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <SecondaryButton
+                      onClick={() => onUpdateSettings({ ...gameState.settings, targetPlayers: nextSlotTarget })}
+                      disabled={!canAddSlot}
+                      size="md"
+                      style={{ flex: 1 }}
+                    >
+                      + Open Slot
+                    </SecondaryButton>
+                    <SecondaryButton
+                      onClick={onAddBot}
+                      disabled={gameState.players.length >= 6}
+                      size="md"
+                      style={{ flex: 1 }}
+                    >
+                      + {t.waiting.addBot}
+                    </SecondaryButton>
+                    <PrimaryButton
+                      onClick={onStartGame}
+                      disabled={!canStart}
+                      size="md"
+                      style={{ flex: "1 1 100%" }}
+                    >
+                      {canStart
+                        ? t.waiting.startGame
+                        : s
+                          ? t.socialist.needPlayers
+                          : t.waiting.needPlayers}
+                    </PrimaryButton>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* ── Settings panel ───────────────────────────────────── */}

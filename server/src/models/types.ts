@@ -40,6 +40,7 @@ export interface Card {
 
 export interface GameSettings {
   asyncMode?: boolean;
+  targetPlayers?: number;
   maxHandSize: number;
   turnTimer: number;
   allowDuplicateSets: boolean;
@@ -76,6 +77,7 @@ export function sanitizeSettings(input: unknown): Partial<GameSettings> {
   const out: Partial<GameSettings> = {};
 
   type NumericKey =
+    | "targetPlayers"
     | "maxHandSize"
     | "turnTimer"
     | "movesPerTurn"
@@ -97,6 +99,7 @@ export function sanitizeSettings(input: unknown): Partial<GameSettings> {
   };
 
   // maxHandSize 999 is the panel's "no limit"; turnTimer 0 is "off".
+  int("targetPlayers", 2, 6);
   int("maxHandSize", 1, 999);
   int("turnTimer", 0, 600);
   out.asyncMode = raw.asyncMode === true;
@@ -176,6 +179,7 @@ export interface Player {
   properties: PropertySet[];
   connected: boolean;
   resigned?: boolean;
+  ready?: boolean;
   isBot?: boolean;
 }
 
@@ -308,6 +312,7 @@ export interface ClientPlayer {
   properties: PropertySet[];
   connected: boolean;
   resigned?: boolean;
+  ready?: boolean;
   hand?: Card[];
   isBot?: boolean;
 }
@@ -329,6 +334,7 @@ export function toClientState(
       properties: p.properties,
       connected: p.connected,
       resigned: p.resigned,
+      ready: Boolean(p.isBot || p.ready),
       hand: p.id === forPlayerId ? p.hand : undefined,
       isBot: p.isBot,
     })),
@@ -341,6 +347,7 @@ export interface MyGameSummary {
   roomCode: string;
   phase: GamePhase;
   asyncMode: boolean;
+  targetPlayers?: number;
   playerId: string;
   playerName: string;
   players: { id: string; name: string; connected: boolean; resigned?: boolean }[];
@@ -354,6 +361,7 @@ export interface MyGameSummary {
 
 export type ClientMessage =
   | { type: "NUDGE" }
+  | { type: "SET_READY"; payload: { ready: boolean } }
   | {
       type: "JOIN_ROOM";
       // playerId is the caller's previous seat, if it has one. Optional: a
